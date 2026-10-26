@@ -555,7 +555,7 @@
                 const description = document.getElementById('statusDescription').value.trim();
                 const res = await App.api(`/cases/${encodeURIComponent(caseId)}/${pendingAction.endpoint}`, {
                     method: 'POST',
-                    json: { logged_by: (session && session.name) || 'เจ้าหน้าที่', ...(description ? { description } : {}) },
+                    json: description ? { description } : {}, // ชื่อผู้บันทึก Backend ใช้จาก session
                 });
                 App.toast(res.message || 'อัปเดตสถานะเรียบร้อยแล้ว', 'success');
                 pendingAction = null;

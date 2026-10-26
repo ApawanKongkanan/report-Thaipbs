@@ -601,7 +601,6 @@
         //   ไฟล์: missing_image, police_document   | OCR: POST /api/ocr ฟิลด์ police_doc_ocr
         //   causes = JSON [{ name, rank }]          | policereport_* จากผล OCR (แก้ไขได้)
         // ======================================================================
-        const session = App.getSession();
         const TOTAL_STEPS = 6;
         const MAX_FILE_MB = 10;
         const STEP_TITLES = { 1: 'ข้อมูลการแจ้ง', 2: 'ข้อมูลผู้แจ้ง', 3: 'วันเวลา/สถานที่', 4: 'ข้อมูลคนหาย', 5: 'สถานีตำรวจ' };
@@ -1281,7 +1280,6 @@
             fd.set('police_station', val('police_station_select'));
             fd.set('missing_gender', val('missing_gender'));
             fd.set('case_notes', composeCaseNotes());
-            if (session && session.role === 'admin') fd.set('staff_id', String(session.user_id));
             if (forceCreate) fd.set('force_create', 'true');
             // ช่องที่ใช้เฉพาะบนหน้าเว็บ (Backend ไม่ได้ใช้ และรวมไว้ใน case_notes แล้ว)
             ['time_period_val', 'time_end', 'zipcode', 'reporter_contact_source', 'reporter_contact_detail', 'missing_gender_desc'].forEach(k => fd.delete(k));

@@ -3,15 +3,17 @@
 // ทุก route ในไฟล์นี้ถูกต่อหน้าด้วย /api (ดู server.js) เช่น router.get('/cases') = GET /api/cases
 //
 //   POST  /api/ocr                      อ่านรูปใบแจ้งความด้วย Typhoon OCR
-//   POST  /api/cases                    บันทึกเคสใหม่ (ฟอร์ม add-case.html)
+//   POST  /api/cases                    บันทึกเคสใหม่ (ฟอร์ม add-case.html)            [เจ้าหน้าที่]
 //   GET   /api/cases                    รายการเคส + ตัวกรอง (?search= &status= &priority= &province=)
 //   GET   /api/cases/:id                รายละเอียดเคส + ประวัติสถานะ + ใบแจ้งความ
 //   GET   /api/cases/:id/status-logs    ประวัติสถานะของเคส
-//   POST  /api/cases/:id/<action>       เปลี่ยนสถานะเคสตามขั้นตอน (start-review, start-search, ...)
+//   POST  /api/cases/:id/<action>       เปลี่ยนสถานะเคสตามขั้นตอน (start-review, ...)  [เจ้าหน้าที่]
 //   GET   /api/stats                    ตัวเลขสรุปสำหรับหน้าแรก
-//   POST  /api/clues                    บันทึกเบาะแส (ฟอร์ม add-clue.html)
-//   GET   /api/cases/:id/clues          เบาะแสทั้งหมดของเคส
-//   PATCH /api/clues/:id                เจ้าหน้าที่ตรวจเบาะแส (เป็นประโยชน์ / ข้อมูลเท็จ)
+//   POST  /api/clues                    บันทึกเบาะแส (ฟอร์ม add-clue.html)            [ต้องเข้าสู่ระบบ]
+//   GET   /api/cases/:id/clues          เบาะแสทั้งหมดของเคส (ข้อมูลผู้แจ้งเห็นเฉพาะเจ้าหน้าที่)
+//   PATCH /api/clues/:id                เจ้าหน้าที่ตรวจเบาะแส (เป็นประโยชน์ / ข้อมูลเท็จ) [เจ้าหน้าที่]
+//
+// [เจ้าหน้าที่] / [ต้องเข้าสู่ระบบ] = ตรวจจาก session ที่ POST /api/login สร้างไว้ (cookie thaipbs.sid)
 // ============================================================================
 const express = require('express');
 const router = express.Router();
@@ -130,6 +132,29 @@ function httpError(status, message) {
 }
 
 // ==========================================
+// สิทธิ์การใช้งาน — อ่านผู้ใช้จาก session (req.session.user = { user_id, name, role } ตั้งตอน POST /api/login)
+// ==========================================
+const currentUser = (req) => (req.session && req.session.user) || null;
+
+// ต้องเข้าสู่ระบบ (ญาติหรือเจ้าหน้าที่ก็ได้) → ไม่มี session ตอบ 401
+function requireLogin(req, res, next) {
+  if (!currentUser(req)) {
+    return res.status(401).json({ success: false, message: 'กรุณาเข้าสู่ระบบก่อนใช้งาน' });
+  }
+  return next();
+}
+
+// ต้องเป็น role ที่กำหนด เช่น requireRole('admin') → ไม่มี session 401, role ไม่ตรง 403
+function requireRole(role) {
+  return (req, res, next) => {
+    const user = currentUser(req);
+    if (!user) return res.status(401).json({ success: false, message: 'กรุณาเข้าสู่ระบบก่อนใช้งาน' });
+    if (user.role !== role) return res.status(403).json({ success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' });
+    return next();
+  };
+}
+
+// ==========================================
 // 3. POST /api/ocr — อ่านใบแจ้งความ (ฟิลด์ไฟล์: police_doc_ocr)
 // ==========================================
 router.post('/ocr', upload.single('police_doc_ocr'), async (req, res) => {
@@ -205,6 +230,7 @@ router.post('/ocr', upload.single('police_doc_ocr'), async (req, res) => {
 // ==========================================
 router.post(
   '/cases',
+  requireRole('admin'),
   upload.fields([
     { name: 'missing_image', maxCount: 1 },
     { name: 'police_document', maxCount: 1 },
@@ -253,7 +279,13 @@ router.post(
       const missingImageUrl = await uploadFileToBlob(missingImageFile);
       const policeDocUrl = await uploadFileToBlob(policeDocFile);
 
-      const finalReporterIdentity = `${body.reporter_id_type || 'ไม่ระบุ'}: ${body.reporter_id_number || '-'}`;
+      // เลขบัตรประชาชน 13 หลัก → เก็บรูปแบบเดียวกันเสมอ X-XXXX-XXXXX-XX-X
+      const reporterIdType = body.reporter_id_type || 'ไม่ระบุ';
+      const reporterIdDigits = digitsOnly(body.reporter_id_number);
+      const reporterIdNumber = reporterIdType === 'บัตรประชาชน' && reporterIdDigits.length === 13
+        ? reporterIdDigits.replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5')
+        : (body.reporter_id_number || '-');
+      const finalReporterIdentity = `${reporterIdType}: ${reporterIdNumber}`;
       const finalMissingIdentity = `${body.missing_id_type || 'ไม่ระบุ'}: ${body.missing_id_number || '-'}`;
 
       // --- 1. People (ผู้แจ้ง) ---
@@ -330,7 +362,7 @@ router.post(
       const case_relation = body.reporter_relationship === 'อื่นๆ'
         ? (body.reporter_relationship_other || '')
         : (body.reporter_relationship || '');
-      const staff_id = safeInt(body.staff_id); // เจ้าหน้าที่ที่ล็อกอินอยู่ (หน้าเว็บส่งมา)
+      const staff_id = currentUser(req).user_id; // เจ้าหน้าที่ที่ล็อกอินอยู่ (จาก session)
 
       result = await transaction.request()
         .input('case_priority', sql.NVarChar, body.urgency_level || 'ปกติ')
@@ -666,7 +698,7 @@ async function changeCaseStatus({ caseId, newStatus, loggedBy, description, tran
 }
 
 Object.entries(STATUS_ACTIONS).forEach(([action, cfg]) => {
-  router.post(`/cases/:id/${action}`, async (req, res) => {
+  router.post(`/cases/:id/${action}`, requireRole('admin'), async (req, res) => {
     let transaction;
     try {
       const caseId = idParam(req);
@@ -679,7 +711,7 @@ Object.entries(STATUS_ACTIONS).forEach(([action, cfg]) => {
       const result = await changeCaseStatus({
         caseId,
         newStatus: cfg.status,
-        loggedBy: body.logged_by || 'System',
+        loggedBy: currentUser(req).name || 'เจ้าหน้าที่',
         description: body.description || cfg.description,
         transaction,
       });
@@ -719,7 +751,7 @@ router.get('/stats', async (req, res) => {
 // ==========================================
 
 // POST /api/clues — บันทึกเบาะแสใหม่ (ฟอร์ม add-clue.html, ไฟล์รูป: clue_image)
-router.post('/clues', upload.single('clue_image'), async (req, res) => {
+router.post('/clues', requireLogin, upload.single('clue_image'), async (req, res) => {
   try {
     const body = req.body || {};
     const caseId = safeInt(body.case_id);
@@ -736,6 +768,7 @@ router.post('/clues', upload.single('clue_image'), async (req, res) => {
       .query('SELECT case_id FROM MissingCase WHERE case_id = @case_id');
     if (exists.recordset.length === 0) throw httpError(404, 'ไม่พบเคสที่อ้างอิง');
 
+    const user = currentUser(req); // ผู้แจ้ง = คนที่ล็อกอินอยู่ (ญาติ → people_id, เจ้าหน้าที่ → staff_id)
     const isAnonymous = body.is_anonymous === true || body.is_anonymous === 'true';
     const imageUrl = await uploadFileToBlob(req.file);
 
@@ -756,8 +789,8 @@ router.post('/clues', upload.single('clue_image'), async (req, res) => {
       .input('clue_province', sql.NVarChar(100), body.province || '')
       .input('clue_image_url', sql.NVarChar(2083), imageUrl || '')
       .input('clue_status', sql.NVarChar(50), CLUE_STATUSES[0])
-      .input('people_id', sql.Int, safeInt(body.people_id))
-      .input('staff_id', sql.Int, safeInt(body.staff_id))
+      .input('people_id', sql.Int, user.role === 'relative' ? user.user_id : null)
+      .input('staff_id', sql.Int, user.role === 'admin' ? user.user_id : null)
       .query(`
         INSERT INTO Clue (case_id, clue_contact_source, clue_contact_detail, is_anonymous, informant_name, informant_phone,
                           clue_date, clue_time, clue_confidence, clue_description, clue_location_detail,
@@ -790,14 +823,19 @@ router.get('/cases/:id/clues', async (req, res) => {
         FROM Clue WHERE case_id = @case_id
         ORDER BY clue_created_date DESC, clue_id DESC
       `);
-    res.json({ success: true, case_id: caseId, clues: result.recordset });
+    // ชื่อ / เบอร์ / ช่องทางติดต่อของผู้แจ้งเบาะแส ส่งให้เฉพาะเจ้าหน้าที่
+    const isAdmin = (currentUser(req) || {}).role === 'admin';
+    const clues = result.recordset.map((c) => (isAdmin ? c : {
+      ...c, informant_name: '', informant_phone: '', clue_contact_detail: '',
+    }));
+    res.json({ success: true, case_id: caseId, clues });
   } catch (err) {
     sendError(res, err, 'ไม่สามารถดึงเบาะแสได้');
   }
 });
 
 // PATCH /api/clues/:id — เปลี่ยนสถานะเบาะแส  Body: { clue_status: "เป็นประโยชน์" | "ข้อมูลเท็จ" | "รอตรวจสอบ" }
-router.patch('/clues/:id', async (req, res) => {
+router.patch('/clues/:id', requireRole('admin'), async (req, res) => {
   try {
     const clueId = idParam(req);
     if (!clueId) throw httpError(400, 'รหัสเบาะแสไม่ถูกต้อง');

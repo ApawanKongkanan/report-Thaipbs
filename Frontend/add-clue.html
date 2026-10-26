@@ -355,7 +355,6 @@
         //  - ค้นหาเคส: GET /api/cases?search=...   - เปิดจากหน้าเคส: GET /api/cases/:id (?case_id=)
         //  - ส่งเบาะแส: POST /api/clues (multipart/form-data, รูปภาพในฟิลด์ clue_image) → บันทึกลงตาราง Clue สถานะ "รอตรวจสอบ"
         // ======================================================================
-        const session = App.getSession();
         const TOTAL_STEPS = 4;
         const MAX_FILE_MB = 10;
         let currentStep = 1;
@@ -675,8 +674,7 @@
             fd.set('subdistrict', val('subdistrict'));
             fd.set('district', val('district'));
             fd.set('province', val('province'));
-            // ผู้ที่ล็อกอินอยู่ตอนส่ง: เจ้าหน้าที่ → staff_id / ญาติ → people_id
-            if (session) fd.set(session.role === 'admin' ? 'staff_id' : 'people_id', String(session.user_id));
+            // ผู้แจ้ง (staff_id / people_id) Backend อ่านจาก session เอง ไม่ต้องส่ง
             const file = $('clue_img_input').files[0];
             if (file) fd.set('clue_image', file);
             return fd;

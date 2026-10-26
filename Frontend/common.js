@@ -97,6 +97,10 @@
             try { data = JSON.parse(text); } catch (_) { data = null; }
         }
 
+        // 401 = Backend ไม่มี session ของเรา (หมดอายุ / server เพิ่งเปิดใหม่) → ให้เข้าสู่ระบบใหม่
+        // ยกเว้น /login เอง ที่ 401 แปลว่ารหัสผ่านผิด
+        if (res.status === 401 && path !== '/login') redirectToLogin(true);
+
         if (!res.ok || (data && data.success === false)) {
             const message = (data && data.message) || defaultErrorMessage(res.status);
             throw new ApiError(message, res.status, data, 'http');
@@ -105,9 +109,10 @@
     }
 
     // ------------------------------------------------------------------
-    // 2) สถานะการเข้าสู่ระบบ
-    //    Backend ยังไม่มี token/session → เก็บข้อมูลผู้ใช้ที่ได้จาก /api/login ไว้ฝั่งเบราว์เซอร์
-    //    และหมดอายุอัตโนมัติ (SESSION_HOURS)
+    // 2) สถานะการเข้าสู่ระบบ — มี 2 ชั้น
+    //    - Backend: POST /api/login สร้าง session + cookie "thaipbs.sid" (httpOnly) ใช้ตรวจสิทธิ์จริง
+    //    - หน้าเว็บ: เก็บ { user_id, name, role } ไว้ใน localStorage เพื่อแสดงชื่อ/เมนูและกันหน้าตาม role
+    //    ทั้งสองหมดอายุใน 8 ชั่วโมง และทุกหน้าที่ต้องล็อกอินจะถาม GET /api/session ว่า session ยังอยู่ไหม
     // ------------------------------------------------------------------
     const AUTH_KEY = 'thaipbs.auth';
     const SESSION_HOURS = 8;
@@ -172,6 +177,13 @@
         return last || 'login.html';
     }
 
+    // ล้าง session ฝั่งเบราว์เซอร์แล้วไปหน้าเข้าสู่ระบบ (กลับมาหน้าเดิมได้ด้วย ?next=)
+    function redirectToLogin(expired) {
+        clearSession();
+        const here = currentPage() + global.location.search;
+        global.location.replace(`login.html?next=${encodeURIComponent(here)}${expired ? '&expired=1' : ''}`);
+    }
+
     function isAllowed(page, role) {
         const roles = PAGE_ROLES[page];
         return !!roles && roles.includes(role);
@@ -202,13 +214,31 @@
             global.location.replace(`${HOME_PAGE}?denied=1`);
             return null;
         }
+        verifyServerSession(session);
         return session;
     }
 
-    function logout() {
+    // ถาม Backend ว่า session ยังอยู่และเป็นคนเดียวกัน — ไม่อยู่ api() จะได้ 401 แล้วพาไปหน้าเข้าสู่ระบบเอง
+    // (เช่น ปิด/เปิด server ใหม่ session เดิมจะหายไป) ส่วน Backend ปิดอยู่ = ปล่อยให้หน้าแสดง error ตามปกติ
+    function verifyServerSession(session) {
+        api('/session').then((data) => {
+            const u = data && data.user;
+            if (!u || u.role !== session.role || String(u.user_id) !== String(session.user_id)) redirectToLogin(true);
+        }).catch(() => { /* 401 จัดการใน api() แล้ว */ });
+    }
+
+    // ออกจากระบบ: ทำลาย session ที่ Backend (POST /api/logout) แล้วล้างข้อมูลฝั่งเบราว์เซอร์
+    // ถ้าเรียก Backend ไม่สำเร็จ (เช่น server ปิดอยู่) ก็ยังล้างฝั่งเบราว์เซอร์ ไม่ให้ผู้ใช้ค้างอยู่ในระบบ
+    async function logout() {
+        try {
+            await api('/logout', { method: 'POST' });
+        } catch (err) {
+            console.warn('POST /api/logout ไม่สำเร็จ:', err);
+        }
         clearSession();
         global.location.href = 'login.html?logout=1';
     }
+
 
     // เติมชื่อผู้ใช้ / ซ่อนเมนูที่ role นี้ใช้ไม่ได้ / ผูกปุ่มออกจากระบบ
     function applySessionUi() {
@@ -454,6 +484,15 @@
         return String(value || '').replace(/\D/g, '');
     }
 
+    // เลขประจำตัวประชาชน: 13 หลัก และหลักสุดท้ายตรงกับสูตรตรวจสอบ (ตรงกับ isValidThaiId ใน Backend/route/auth.js)
+    function isValidThaiId(value) {
+        const id = digitsOnly(value);
+        if (!/^\d{13}$/.test(id)) return false;
+        let sum = 0;
+        for (let i = 0; i < 12; i++) sum += Number(id.charAt(i)) * (13 - i);
+        return (11 - (sum % 11)) % 10 === Number(id.charAt(12));
+    }
+
     // ทำให้ช่อง input จัดรูปแบบอัตโนมัติขณะพิมพ์ โดยไม่ให้เคอร์เซอร์กระโดดไปท้ายสุด
     function attachFormatter(input, formatter) {
         if (!input) return;
@@ -496,6 +535,6 @@
         CASE_STATUS, isClosedStatus, statusBadge, priorityBadge, priorityRank,
         parseCauses, fullName, renderState, toast, debounce,
         // formats
-        PHONE_PATTERN, formatPhoneInput, formatThaiIdInput, digitsOnly, attachFormatter,
+        PHONE_PATTERN, formatPhoneInput, formatThaiIdInput, digitsOnly, isValidThaiId, attachFormatter,
     };
 })(window);

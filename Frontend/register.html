@@ -181,7 +181,11 @@
         const phoneOk = App.PHONE_PATTERN.test(phoneInput.value.trim());
         mark(phoneInput, phoneOk);
 
-        const identityOk = /^\d{13}$/.test(App.digitsOnly(identityInput.value));
+        const identityDigits = App.digitsOnly(identityInput.value);
+        const identityOk = App.isValidThaiId(identityDigits);
+        document.getElementById('identityError').textContent = identityDigits.length === 13
+            ? 'เลขประจำตัวประชาชนไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง'
+            : 'กรุณากรอกเลขประจำตัวประชาชนให้ครบ 13 หลัก';
         mark(identityInput, identityOk);
 
         const username = normalizedUsername();

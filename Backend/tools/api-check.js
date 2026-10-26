@@ -4,8 +4,10 @@
 //   1) เปิดเซิร์ฟเวอร์ก่อน:  node server.js
 //   2) เปิด Terminal อีกหน้าต่าง แล้วรัน (ในโฟลเดอร์ Backend):
 //        node tools/api-check.js           ตรวจแบบอ่านอย่างเดียว ไม่เพิ่ม/แก้ข้อมูล
-//        node tools/api-check.js --write   ตรวจการบันทึกเบาะแสด้วย (สร้างเบาะแสทดสอบ 1 รายการ
-//                                          แล้วตั้งเป็น "ข้อมูลเท็จ" ทันที จึงไม่ไปนับเป็นเบาะแสรอตรวจสอบ)
+//        node tools/api-check.js --write   ตรวจการเข้าสู่ระบบ + บันทึกเบาะแสด้วย (ล็อกอินเป็น admin01 / Admin1234,
+//                                          สร้างเบาะแสทดสอบ 1 รายการ แล้วตั้งเป็น "ข้อมูลเท็จ" ทันที
+//                                          จึงไม่ไปนับเป็นเบาะแสรอตรวจสอบ)
+//        ใช้บัญชีเจ้าหน้าที่อื่น: --admin <ชื่อผู้ใช้>:<รหัสผ่าน>
 //
 // ใช้พอร์ตจาก Backend/.env (PORT) — ระบุเองได้: node tools/api-check.js --base http://localhost:5050
 // ============================================================================
@@ -14,6 +16,9 @@ require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true })
 
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
+const adminArg = args.indexOf('--admin');
+const [ADMIN_USER, ADMIN_PASS] = (adminArg >= 0 ? args[adminArg + 1] : 'admin01:Admin1234').split(':');
+let cookie = ''; // cookie session หลังล็อกอิน (thaipbs.sid)
 const baseArg = args.indexOf('--base');
 const BASE = (baseArg >= 0 ? args[baseArg + 1] : `http://localhost:${process.env.PORT || 5000}`).replace(/\/+$/, '');
 
@@ -23,10 +28,12 @@ const pass = (msg) => { passed++; console.log(`  ✅ ${msg}`); };
 const fail = (msg, detail) => { failed++; console.log(`  ❌ ${msg}${detail ? `\n     → ${detail}` : ''}`); };
 
 async function call(method, url, { json, form } = {}) {
-  const init = { method, headers: { Accept: 'application/json' } };
+  const init = { method, headers: { Accept: 'application/json', ...(cookie ? { Cookie: cookie } : {}) } };
   if (json) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(json); }
   if (form) { init.body = new FormData(); Object.entries(form).forEach(([k, v]) => init.body.append(k, String(v))); }
   const res = await fetch(BASE + url, init);
+  const setCookie = (res.headers.getSetCookie ? res.headers.getSetCookie() : []).find((c) => c.startsWith('thaipbs.sid='));
+  if (setCookie) cookie = setCookie.split(';')[0];
   const text = await res.text();
   let data = null;
   try { data = JSON.parse(text); } catch (_) { /* ไม่ใช่ JSON */ }
@@ -108,12 +115,26 @@ async function main() {
   else if (login.status === 429) pass('POST /api/login → 429 ลองเข้าสู่ระบบถี่เกินไป (ระบบกันเดารหัสทำงาน) รอ 15 นาทีแล้วตรวจใหม่ได้');
   else fail('POST /api/login ควรตอบ 401 เมื่อรหัสผิด', why(login));
 
+  const noSession = await call('GET', '/api/session');
+  if (noSession.status === 401) pass('GET /api/session ยังไม่ล็อกอิน → 401 (ระบบ session ทำงาน)');
+  else fail('GET /api/session ยังไม่ล็อกอินควรได้ 401', `HTTP ${noSession.status} — ตรวจว่าใส่ SESSION_SECRET ใน .env และรัน npm install แล้ว`);
+  const guarded = await call('POST', '/api/cases', { form: { missing_name: 'api-check' } });
+  if (guarded.status === 401) pass('POST /api/cases ยังไม่ล็อกอิน → 401 (กันคนนอกบันทึกเคส)');
+  else fail('POST /api/cases ยังไม่ล็อกอินควรได้ 401', why(guarded));
+
   const unknown = await call('GET', '/api/this-api-does-not-exist');
   if (unknown.status === 404 && unknown.data && unknown.data.success === false) pass('API ที่ไม่มีอยู่ → 404 แบบ JSON');
   else fail('API ที่ไม่มีอยู่ควรตอบ 404 แบบ JSON', `HTTP ${unknown.status}`);
 
   // 5) (--write) บันทึกเบาะแส → ตรวจ → ตั้งเป็นข้อมูลเท็จ
   if (WRITE && caseId) {
+    const adminLogin = await call('POST', '/api/login', { json: { username: ADMIN_USER, password: ADMIN_PASS, role: 'admin' } });
+    if (adminLogin.status === 200 && cookie) pass(`POST /api/login เป็น ${ADMIN_USER} → ได้ session cookie`);
+    else fail(`ล็อกอินเป็น ${ADMIN_USER} ไม่สำเร็จ`, `${why(adminLogin)} (ระบุบัญชีด้วย --admin <ชื่อผู้ใช้>:<รหัสผ่าน>)`);
+    const me = await call('GET', '/api/session');
+    if (me.status === 200 && me.data.user && me.data.user.role === 'admin') pass(`GET /api/session → ${me.data.user.name} (admin)`);
+    else fail('GET /api/session หลังล็อกอิน', why(me));
+
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
     const created = await call('POST', '/api/clues', {
       form: { case_id: caseId, clue_date: today, clue_description: '[ทดสอบระบบ api-check] ลบหรือไม่ต้องสนใจรายการนี้', clue_contact_source: 'อื่นๆ', is_anonymous: 'true' },
@@ -126,6 +147,10 @@ async function main() {
     } else {
       fail('POST /api/clues', `${why(created)} (ถ้าบอกว่าไม่มีคอลัมน์ ให้รัน node tools/db-setup.js)`);
     }
+    const out = await call('POST', '/api/logout');
+    const after = await call('GET', '/api/session');
+    if (out.status === 200 && after.status === 401) pass('POST /api/logout → session ถูกลบแล้ว');
+    else fail('POST /api/logout', why(out));
   }
 
   console.log(`\n${failed === 0 ? '🎉' : '⚠️ '} ผ่าน ${passed} / ${passed + failed} ข้อ${failed ? ' — ดูข้อที่มี ❌ ด้านบน' : ''}\n`);
