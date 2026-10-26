@@ -126,21 +126,6 @@ function invalidCredentials(res) {
   });
 }
 
-function normalizeThaiPhone(phone) {
-  if (typeof phone !== "string") {
-    return null;
-  }
-
-  const value = phone.trim();
-
-  // ต้องเป็นรูปแบบ 080-000-0000 เท่านั้น
-  if (!/^0[689]\d-\d{3}-\d{4}$/.test(value)) {
-    return null;
-  }
-
-  return value.replace(/-/g, "");
-}
-
 // ========================================
 // 3. REGISTER
 // POST /api/register

@@ -40,7 +40,7 @@
         if (status === 400) return 'ข้อมูลที่ส่งไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
         if (status === 401) return 'ไม่ได้รับอนุญาต กรุณาเข้าสู่ระบบอีกครั้ง';
         if (status === 403) return 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้';
-        if (status === 404) return 'ไม่พบข้อมูล หรือ Backend ยังไม่มี API นี้ (404)';
+        if (status === 404) return 'ไม่พบข้อมูลที่ต้องการ (404)';
         if (status === 409) return 'ข้อมูลซ้ำกับที่มีอยู่ในระบบ';
         if (status === 413) return 'ไฟล์มีขนาดใหญ่เกินไป';
         if (status === 429) return 'มีการเรียกใช้งานถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
@@ -158,20 +158,13 @@
             expiresAt: Date.now() + SESSION_HOURS * 60 * 60 * 1000,
         };
         const ls = storage();
-        if (ls) {
-            ls.setItem(AUTH_KEY, JSON.stringify(s));
-            // คีย์เดิมที่หน้าเก่าเคยใช้ (คงไว้เผื่อโค้ดส่วนอื่นอ่าน)
-            ls.setItem('userId', String(s.user_id));
-            ls.setItem('userRole', s.role);
-            ls.setItem('userName', s.name);
-        }
+        if (ls) ls.setItem(AUTH_KEY, JSON.stringify(s));
         return s;
     }
 
     function clearSession() {
         const ls = storage();
-        if (!ls) return;
-        [AUTH_KEY, 'userId', 'userRole', 'userName'].forEach(k => ls.removeItem(k));
+        if (ls) ls.removeItem(AUTH_KEY);
     }
 
     function currentPage() {
@@ -441,7 +434,7 @@
     // ------------------------------------------------------------------
     // 4) รูปแบบข้อมูลที่ใช้ร่วมกัน (เบอร์โทร / เลขบัตรประชาชน)
     // ------------------------------------------------------------------
-    // ตรงกับ normalizeThaiPhone ใน Backend/route/auth.js: 0[689]X-XXX-XXXX
+    // เบอร์มือถือไทย 080-000-0000 (Backend ตรวจซ้ำเป็นตัวเลข 10 หลักใน auth.js → normalizePhone)
     const PHONE_PATTERN = /^0[689]\d-\d{3}-\d{4}$/;
 
     function formatPhoneInput(value) {
@@ -482,17 +475,25 @@
 
     document.addEventListener('DOMContentLoaded', applySessionUi);
 
+    // แก้ปุ่มเมนู (☰) บนมือถือ/iPad: Nifty สั่ง .click() ที่ลิงก์เมนูของหน้าปัจจุบันเองตอนเปิดเมนู
+    // ทำให้หน้าโหลดใหม่แทนการเปิดเมนู → ยกเลิกเฉพาะการคลิกที่สคริปต์สั่ง (ผู้ใช้กดเองยังเปลี่ยนหน้าได้ปกติ)
+    document.addEventListener('click', (e) => {
+        if (e.isTrusted) return;
+        const link = e.target && e.target.closest && e.target.closest('.mainnav a.nav-link[href]');
+        if (link) e.preventDefault();
+    }, true);
+
+    // สิ่งที่หน้าเว็บเรียกใช้ได้ผ่าน App.xxx
     global.App = {
-        API_BASE,
         ApiError,
         api,
         // auth
-        ROLES, PAGE_ROLES, HOME_PAGE,
-        getSession, saveSession, clearSession, guardPage, logout, isAllowed, safeNext,
+        HOME_PAGE,
+        getSession, saveSession, guardPage, safeNext,
         // ui
         escapeHtml, textOr, toDate, formatThaiDate, formatTime, thaiYear,
         PLACEHOLDER_IMG, imageUrl, imgFallbackAttr,
-        CASE_STATUS, CLOSED_STATUSES, isClosedStatus, statusBadge, priorityBadge, priorityRank,
+        CASE_STATUS, isClosedStatus, statusBadge, priorityBadge, priorityRank,
         parseCauses, fullName, renderState, toast, debounce,
         // formats
         PHONE_PATTERN, formatPhoneInput, formatThaiIdInput, digitsOnly, attachFormatter,
