@@ -671,10 +671,9 @@
             fd.set('subdistrict', val('subdistrict'));
             fd.set('district', val('district'));
             fd.set('province', val('province'));
-            if (session) {
-                fd.set('reported_by_role', session.role);
-                fd.set(session.role === 'admin' ? 'staff_id' : 'people_id', String(session.user_id));
-            }
+            if (session && session.role === 'relative') {
+    fd.set('people_id', String(session.user_id));
+}
             const file = $('clue_img_input').files[0];
             if (file) fd.set('clue_image', file);
             return fd;

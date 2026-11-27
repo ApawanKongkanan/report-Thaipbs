@@ -214,7 +214,7 @@
             if (!user || user.user_id === undefined || user.role !== role) {
                 throw new App.ApiError('ข้อมูลผู้ใช้ที่ได้รับจากเซิร์ฟเวอร์ไม่ถูกต้อง', 200, data);
             }
-            App.saveSession(user);
+            App.saveSession(user, data.token);
             loginBtn.innerHTML = '<i class="fa-solid fa-circle-check me-2"></i> เข้าสู่ระบบสำเร็จ';
             window.location.href = destinationFor(user.role);
         } catch (err) {

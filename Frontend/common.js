@@ -69,6 +69,9 @@
         }
 
         const headers = { Accept: 'application/json' };
+        // แนบ token ที่ได้จาก /api/login ทุกครั้ง (Backend ตรวจสิทธิ์จาก header นี้)
+        const session = getSession();
+        if (session && session.token) headers.Authorization = `Bearer ${session.token}`;
         let body = opts.body;
         if (opts.json !== undefined) {
             headers['Content-Type'] = 'application/json';
@@ -106,7 +109,7 @@
 
     // ------------------------------------------------------------------
     // 2) สถานะการเข้าสู่ระบบ
-    //    Backend ยังไม่มี token/session → เก็บข้อมูลผู้ใช้ที่ได้จาก /api/login ไว้ฝั่งเบราว์เซอร์
+    //    เก็บ token + ข้อมูลผู้ใช้ที่ได้จาก /api/login ไว้ฝั่งเบราว์เซอร์ แล้วแนบ token ไปกับทุก request
     //    และหมดอายุอัตโนมัติ (SESSION_HOURS)
     // ------------------------------------------------------------------
     const AUTH_KEY = 'thaipbs.auth';
@@ -139,6 +142,7 @@
             if (!raw) return null;
             const s = JSON.parse(raw);
             if (!s || s.user_id === undefined || s.user_id === null || !ROLES[s.role]) return null;
+            if (!s.token) return null; // session แบบเก่าที่ไม่มี token → ให้เข้าสู่ระบบใหม่
             if (s.expiresAt && Date.now() > s.expiresAt) {
                 clearSession();
                 return null;
@@ -149,8 +153,9 @@
         }
     }
 
-    function saveSession(user) {
+    function saveSession(user, token) {
         const s = {
+            token: token || user.token || null,
             user_id: user.user_id,
             name: user.name || '',
             role: user.role,
@@ -212,28 +217,10 @@
         return session;
     }
 
-    
-async function logout() {
-    try {
-        // ทำลาย Session ที่ Backend ก่อน
-        await api('/logout', {
-            method: 'POST'
-        });
-
-        // ล้างข้อมูล Login ฝั่ง Browser
+    function logout() {
         clearSession();
-
-        // กลับไปหน้า Login
         global.location.href = 'login.html?logout=1';
-    } catch (err) {
-        console.error('Logout Error:', err);
-
-        alert(
-            'ออกจากระบบไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อเซิร์ฟเวอร์ แล้วลองอีกครั้ง'
-        );
     }
-}
-
 
     // เติมชื่อผู้ใช้ / ซ่อนเมนูที่ role นี้ใช้ไม่ได้ / ผูกปุ่มออกจากระบบ
     function applySessionUi() {
