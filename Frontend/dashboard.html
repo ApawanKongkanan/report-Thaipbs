@@ -17,18 +17,28 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
-        .kpi-box { text-align: center; padding: 15px; border-radius: 8px; background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); height: 100%; display: flex; flex-direction: column; justify-content: center; }
-        .kpi-title { font-size: 13px; color: var(--bs-secondary-color); font-weight: 600; margin-bottom: 5px; }
-        .kpi-value { font-size: 32px; font-weight: 700; color: var(--bs-primary); margin: 0; line-height: 1; }
+        .kpi-box { text-align: center; padding: 0.9375rem; border-radius: 0.5rem; background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); height: 100%; display: flex; flex-direction: column; justify-content: center; }
+        .kpi-title { font-size: 0.8125rem; color: var(--bs-secondary-color); font-weight: 600; margin-bottom: 0.3125rem; }
+        .kpi-value { font-size: 2rem; font-weight: 700; color: var(--bs-primary); margin: 0; line-height: 1; }
 
-        .filter-label { font-size: 13px; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: 5px; }
+        .filter-label { font-size: 0.8125rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: 0.3125rem; }
 
         .tab-pane { display: none; animation: fadeIn 0.4s; }
         .tab-pane.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
-        .chart-container-lg { position: relative; height: 350px; width: 100%; }
-        .chart-container-md { position: relative; height: 250px; width: 100%; }
+        .chart-container-lg { position: relative; height: 21.875rem; width: 100%; }
+        .chart-container-md { position: relative; height: 15.625rem; width: 100%; }
+        .filter-item { min-width: 9.375rem; }
+        @media (max-width: 575.98px) {
+            .filter-item { flex: 1 1 100%; }
+            .filter-actions { width: 100%; }
+            .filter-actions .btn { flex: 1 1 0; }
+            .chart-container-lg { height: 17.5rem; }
+            #map { height: 25rem !important; min-height: 0 !important; }
+        }
+        .cases-scroll { max-height: 34.375rem; overflow-y: auto; }
+        @media (max-width: 767.98px) { .cases-scroll { max-height: none; } }
         .chart-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1rem; color: var(--bs-secondary-color); font-weight: 600; background: color-mix(in srgb, var(--bs-card-bg) 85%, transparent); z-index: 3; }
     </style>
 </head>
@@ -182,20 +192,20 @@
                <div class="card mb-4">
                   <div class="card-body d-flex flex-wrap gap-3 align-items-end">
                      <div class="fw-bold text-primary d-none d-md-block"><i class="fa-solid fa-filter"></i> ตัวกรอง:</div>
-                     <div style="min-width: 150px;">
+                     <div class="filter-item">
                         <label class="filter-label d-block" for="f_year">ปีที่รับแจ้ง (พ.ศ.)</label>
                         <select class="form-select form-select-sm" id="f_year"><option value="">ทั้งหมด</option></select>
                      </div>
-                     <div style="min-width: 150px;">
+                     <div class="filter-item">
                         <label class="filter-label d-block" for="f_province">จังหวัดที่หาย</label>
                         <select class="form-select form-select-sm" id="f_province"><option value="">ทั่วประเทศไทย</option></select>
                      </div>
-                     <div style="min-width: 150px;">
+                     <div class="filter-item">
                         <label class="filter-label d-block" for="f_month">เดือนที่รับแจ้ง</label>
                         <select class="form-select form-select-sm" id="f_month"><option value="">ทุกเดือน</option></select>
                      </div>
                      <div class="small text-body-secondary" id="filterSummary" aria-live="polite"></div>
-                     <div class="ms-auto d-flex gap-2">
+                     <div class="ms-auto d-flex gap-2 filter-actions">
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="resetFilters"><i class="fa-solid fa-rotate-right"></i> ล้างค่า</button>
                         <button type="button" class="btn btn-primary btn-sm" id="reloadData"><i class="fa-solid fa-arrows-rotate"></i> โหลดข้อมูลล่าสุด</button>
                      </div>
@@ -237,7 +247,7 @@
                         <div class="card h-100">
                            <div class="card-header border-0"><h3 class="h4 m-0">ความสัมพันธ์ของผู้แจ้งกับผู้สูญหาย</h3></div>
                            <div class="card-body">
-                              <div class="chart-container-lg" style="height: 250px;"><canvas id="reporterChart"></canvas></div>
+                              <div class="chart-container-lg" style="height: 15.625rem;"><canvas id="reporterChart"></canvas></div>
                               <div class="mt-4 row text-center" id="relationTop"></div>
                            </div>
                         </div>
@@ -246,7 +256,7 @@
                      <div class="col-lg-7">
                         <div class="card h-100">
                            <div class="card-header border-0"><h3 class="h4 m-0">สาเหตุการสูญหายสูงสุด</h3></div>
-                           <div class="card-body" style="position: relative; height: 340px;"><canvas id="reasonChart"></canvas></div>
+                           <div class="card-body" style="position: relative; height: 21.25rem;"><canvas id="reasonChart"></canvas></div>
                         </div>
                      </div>
 
@@ -264,12 +274,12 @@
                      <div class="col-lg-4">
                         <div class="card h-100">
                            <div class="card-header border-0"><h3 class="h4 m-0">10 อันดับจังหวัดที่มีบุคคลสูญหายสูงสุด</h3></div>
-                           <div class="card-body" style="height: 550px; position: relative;"><canvas id="provinceChart"></canvas></div>
+                           <div class="card-body" style="height: 34.375rem; position: relative;"><canvas id="provinceChart"></canvas></div>
                         </div>
                      </div>
                      <div class="col-lg-8">
                         <div class="card p-2 h-100">
-                           <div id="map" style="width: 100%; height: 600px; min-height: 400px; border-radius: 8px;"></div>
+                           <div id="map" style="width: 100%; height: 37.5rem; min-height: 25rem; border-radius: 0.5rem;"></div>
                         </div>
                      </div>
                   </div>
@@ -287,8 +297,8 @@
                         </div>
                         <p class="text-body-secondary small mb-3"><i class="fa-solid fa-circle-info"></i> คลิกที่แถวเพื่อดูรายละเอียดเพิ่มเติมของแต่ละเคส <span id="tableCount" class="ms-2"></span></p>
 
-                        <div class="table-responsive" style="max-height: 550px; overflow-y: auto;">
-                           <table class="table table-hover">
+                        <div class="table-responsive cases-scroll">
+                           <table class="table table-hover table-cards table-cards--grid">
                               <thead class="sticky-top">
                                  <tr>
                                     <th>รหัสเคส</th>
@@ -296,8 +306,8 @@
                                     <th>เพศ</th>
                                     <th>อายุ (ปี)</th>
                                     <th>จังหวัด</th>
-                                    <th>สาเหตุ</th>
                                     <th>สถานะ</th>
+                                    <th>สาเหตุ</th>
                                  </tr>
                               </thead>
                               <tbody id="rawCasesBody"></tbody>
@@ -346,7 +356,15 @@
         // แดชบอร์ด: ข้อมูลทั้งหมดมาจาก GET /api/cases และ GET /api/stats (ไม่มีข้อมูลตัวอย่างในหน้า)
         // ======================================================================
         const colors = { primary: '#24447f', success: '#57a805', danger: '#e45240', warning: '#fa9f1b', info: '#0db7f0', muted: '#b6bbc2', pink: '#ec4899', purple: '#a855f7' };
-        if (typeof Chart !== 'undefined') { Chart.defaults.font.family = "'Ubuntu', 'Segoe UI', Tahoma, sans-serif"; }
+        // ขนาดในกราฟ/แผนที่ปรับตามขนาดตัวอักษรของหน้า (ซึ่งขยายตามความกว้างจอ — ดู overrides.css)
+        const rootPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const scalePx = (px) => Math.round(px * rootPx() / 16);
+        function applyChartScale() {
+            if (typeof Chart === 'undefined') return;
+            Chart.defaults.font.family = "'Ubuntu', 'Segoe UI', Tahoma, sans-serif";
+            Chart.defaults.font.size = scalePx(12);
+        }
+        applyChartScale();
 
         const MONTHS_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
         const MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -515,7 +533,7 @@
             drawChart('reporterChart', {
                 type: 'doughnut',
                 data: { labels: top.map(e => e[0]), datasets: [{ data: top.map(e => e[1]), backgroundColor: palette, borderWidth: 0 }] },
-                options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom', labels: { boxWidth: scalePx(12) } } } },
             }, top.length === 0);
             const textCls = ['text-danger', 'text-primary', 'text-warning'];
             document.getElementById('relationTop').innerHTML = top.slice(0, 3).map((e, i) =>
@@ -536,7 +554,7 @@
                     plugins: { legend: { display: false }, tooltip: { callbacks: { title: items => entries[items[0].dataIndex][0] } } },
                     scales: {
                         x: { title: { display: true, text: 'จำนวนบุคคล (คน)' }, grid: { display: false }, beginAtZero: true, ticks: { precision: 0 } },
-                        y: { ticks: { autoSkip: false }, afterFit: (axis) => { axis.width = Math.max(axis.width, 130); } },
+                        y: { ticks: { autoSkip: false }, afterFit: (axis) => { axis.width = Math.max(axis.width, scalePx(130)); } },
                     },
                 },
             }, entries.length === 0);
@@ -550,7 +568,7 @@
             drawChart('ageChart', {
                 type: 'pie',
                 data: { labels: AGE_BRACKETS.map(b => b.label), datasets: [{ label: 'จำนวนบุคคล (คน)', data: counts, backgroundColor: AGE_BRACKETS.map(b => b.color) }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: scalePx(12), font: { size: scalePx(11) } } } } },
             }, counts.every(n => n === 0));
         }
 
@@ -582,7 +600,7 @@
                     plugins: { legend: { position: 'bottom' } },
                     scales: {
                         x: { stacked: true, title: { display: true, text: 'จำนวนบุคคล (คน)' }, beginAtZero: true, ticks: { precision: 0 } },
-                        y: { stacked: true, afterFit: (axis) => { axis.width = Math.max(axis.width, 110); } },
+                        y: { stacked: true, afterFit: (axis) => { axis.width = Math.max(axis.width, scalePx(110)); } },
                     },
                 },
             }, top.length === 0);
@@ -612,7 +630,7 @@
                 const coords = PROVINCE_COORDS[prov];
                 if (!coords) { unmapped.push(prov); return; }
                 L.circleMarker(coords, {
-                    radius: 7 + 18 * Math.sqrt(s.total / max),
+                    radius: scalePx(7) + scalePx(18) * Math.sqrt(s.total / max),
                     color: colors.primary, weight: 1.5, fillColor: s.found === s.total ? colors.success : colors.danger, fillOpacity: 0.55,
                 }).addTo(mapLayer).bindPopup(`<b>${esc(prov)}</b><br>แจ้งหาย ${fmt(s.total)} คน<br>พบแล้ว/ปิดเคส ${fmt(s.found)} คน<br>ยังไม่พบ ${fmt(s.total - s.found)} คน`);
             });
@@ -651,13 +669,13 @@
             }
             tbody.innerHTML = rows.map(c => `
                 <tr role="button" tabindex="0" style="cursor:pointer;" data-case-id="${esc(c.case_id)}">
-                    <td class="fw-bold">${esc(c.case_id)}</td>
-                    <td class="text-nowrap">${esc(App.formatThaiDate(c.case_received_date))}</td>
-                    <td>${esc(App.textOr(c.missingperson_gender))}</td>
-                    <td>${esc(App.textOr(c.missingperson_age))}</td>
-                    <td>${esc(normProvince(c.Last_Seen_province) || '-')}</td>
-                    <td>${esc(App.parseCauses(c.case_missing_reason).join(', ') || '-')}</td>
-                    <td>${App.statusBadge(c.case_latest_status)}</td>
+                    <td class="fw-bold" data-label="รหัสเคส">${esc(c.case_id)}</td>
+                    <td class="text-nowrap" data-label="วันที่รับแจ้ง">${esc(App.formatThaiDate(c.case_received_date))}</td>
+                    <td data-label="เพศ">${esc(App.textOr(c.missingperson_gender))}</td>
+                    <td data-label="อายุ (ปี)">${esc(App.textOr(c.missingperson_age))}</td>
+                    <td data-label="จังหวัด">${esc(normProvince(c.Last_Seen_province) || '-')}</td>
+                    <td data-label="สถานะ">${App.statusBadge(c.case_latest_status)}</td>
+                    <td class="cell-wide" data-label="สาเหตุ">${esc(App.parseCauses(c.case_missing_reason).join(', ') || '-')}</td>
                 </tr>`).join('');
         }
 
@@ -670,7 +688,7 @@
             document.getElementById('modalDetailLink').href = `case-detail.html?id=${encodeURIComponent(c.case_id)}`;
             document.getElementById('modalCaseBody').innerHTML = `
                 <div class="row g-3">
-                    <div class="col-md-3 text-center"><img src="${esc(App.imageUrl(c.character_image_url))}" ${App.imgFallbackAttr()} alt="ภาพบุคคลสูญหาย" style="width:100%; max-width:150px; height:170px; object-fit:cover; border-radius:8px;"></div>
+                    <div class="col-md-3 text-center"><img src="${esc(App.imageUrl(c.character_image_url))}" ${App.imgFallbackAttr()} alt="ภาพบุคคลสูญหาย" style="width:100%; max-width:9.375rem; height:10.625rem; object-fit:cover; border-radius:0.5rem;"></div>
                     <div class="col-md-9"><div class="row g-3">
                         ${field('ชื่อ-สกุล', esc(App.fullName(c.missingperson_title, c.missingperson_name)), 'col-md-6')}
                         ${field('สถานะปัจจุบัน / ความเร่งด่วน', `${App.statusBadge(c.case_latest_status)} ${App.priorityBadge(c.case_priority)}`, 'col-md-6')}
@@ -805,6 +823,16 @@
         }
 
         document.addEventListener('DOMContentLoaded', loadData);
+
+        // ย้ายหน้าต่างไปจอที่ขนาดต่างกัน → วาดกราฟใหม่ด้วยขนาดตัวอักษรใหม่
+        let lastRootPx = rootPx();
+        window.addEventListener('resize', App.debounce(() => {
+            const r = rootPx();
+            if (r === lastRootPx || allCases.length === 0) return;
+            lastRootPx = r;
+            applyChartScale();
+            applyFilters();
+        }, 300));
     </script>
 </body>
 </html>

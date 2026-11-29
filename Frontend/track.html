@@ -14,8 +14,8 @@
     <script src="common.js"></script>
     <script>App.guardPage(['admin', 'relative']);</script>
     <style>
-        .content-body { max-width: 1400px; margin: 0 auto; width: 100%; }
-        .person-img { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; background: #e9ecef; }
+        .content-body { max-width: 160rem; margin: 0 auto; width: 100%; }
+        .person-img { width: 2.8125rem; height: 2.8125rem; border-radius: 50%; object-fit: cover; background: #e9ecef; }
     </style>
 </head>
 <body class="out-quart">
@@ -219,7 +219,7 @@
 
                   <!-- ตารางแสดงผล -->
                   <div class="card table-responsive">
-                     <table class="table table-hover align-middle m-0">
+                     <table class="table table-hover align-middle m-0 table-cards">
                         <thead>
                             <tr>
                                 <th width="80">ภาพ</th>
@@ -319,20 +319,20 @@
             const meta = [gender && `เพศ ${gender}`, age !== '' && `อายุ ${age} ปี`].filter(Boolean).join(' • ');
             return `
             <tr>
-                <td><img src="${App.escapeHtml(App.imageUrl(c.character_image_url))}" ${App.imgFallbackAttr()} class="person-img" alt="ภาพบุคคลสูญหาย"></td>
-                <td>
+                <td class="cell-img"><img src="${App.escapeHtml(App.imageUrl(c.character_image_url))}" ${App.imgFallbackAttr()} class="person-img" alt="ภาพบุคคลสูญหาย"></td>
+                <td class="cell-main">
                     <div class="fw-bold">${App.escapeHtml(App.fullName(c.missingperson_title, c.missingperson_name))}</div>
                     <div class="small text-body-secondary"><i class="fa-solid fa-hashtag"></i> รหัสเคส ${App.escapeHtml(c.case_id)}${meta ? ` • ${App.escapeHtml(meta)}` : ''}</div>
                 </td>
-                <td>
+                <td data-label="สถานที่ / วันที่หาย">
                     <div><i class="fa-solid fa-location-dot text-danger"></i> ${App.escapeHtml(place)}</div>
                     <div class="small text-body-secondary">หายเมื่อ ${App.escapeHtml(App.formatThaiDate(c.Last_Seen_date))} • รับแจ้ง ${App.escapeHtml(App.formatThaiDate(c.case_received_date))}</div>
                 </td>
-                <td>
+                <td data-label="สถานะ / ระดับ">
                     ${App.priorityBadge(c.case_priority, 'mb-1')}<br>
                     ${App.statusBadge(c.case_latest_status)}
                 </td>
-                <td class="text-center">
+                <td class="text-center cell-action">
                     <a href="case-detail.html?id=${encodeURIComponent(c.case_id)}" class="btn btn-outline-primary btn-sm fw-bold">ดูรายละเอียด</a>
                 </td>
             </tr>`;

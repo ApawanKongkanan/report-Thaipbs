@@ -40,7 +40,7 @@
         if (status === 400) return 'ข้อมูลที่ส่งไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
         if (status === 401) return 'ไม่ได้รับอนุญาต กรุณาเข้าสู่ระบบอีกครั้ง';
         if (status === 403) return 'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้';
-        if (status === 404) return 'ไม่พบข้อมูล หรือ Backend ยังไม่มี API นี้ (404)';
+        if (status === 404) return 'ไม่พบข้อมูลที่ต้องการ (404)';
         if (status === 409) return 'ข้อมูลซ้ำกับที่มีอยู่ในระบบ';
         if (status === 413) return 'ไฟล์มีขนาดใหญ่เกินไป';
         if (status === 429) return 'มีการเรียกใช้งานถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
@@ -99,6 +99,10 @@
         if (text) {
             try { data = JSON.parse(text); } catch (_) { data = null; }
         }
+
+        // 401 = Backend ไม่มี session ของเรา (หมดอายุ / server เพิ่งเปิดใหม่) → ให้เข้าสู่ระบบใหม่
+        // ยกเว้น /login เอง ที่ 401 แปลว่ารหัสผ่านผิด
+        if (res.status === 401 && path !== '/login') redirectToLogin(true);
 
         if (!res.ok || (data && data.success === false)) {
             const message = (data && data.message) || defaultErrorMessage(res.status);
@@ -163,25 +167,25 @@
             expiresAt: Date.now() + SESSION_HOURS * 60 * 60 * 1000,
         };
         const ls = storage();
-        if (ls) {
-            ls.setItem(AUTH_KEY, JSON.stringify(s));
-            // คีย์เดิมที่หน้าเก่าเคยใช้ (คงไว้เผื่อโค้ดส่วนอื่นอ่าน)
-            ls.setItem('userId', String(s.user_id));
-            ls.setItem('userRole', s.role);
-            ls.setItem('userName', s.name);
-        }
+        if (ls) ls.setItem(AUTH_KEY, JSON.stringify(s));
         return s;
     }
 
     function clearSession() {
         const ls = storage();
-        if (!ls) return;
-        [AUTH_KEY, 'userId', 'userRole', 'userName'].forEach(k => ls.removeItem(k));
+        if (ls) ls.removeItem(AUTH_KEY);
     }
 
     function currentPage() {
         const last = global.location.pathname.split('/').pop();
         return last || 'login.html';
+    }
+
+    // ล้าง session ฝั่งเบราว์เซอร์แล้วไปหน้าเข้าสู่ระบบ (กลับมาหน้าเดิมได้ด้วย ?next=)
+    function redirectToLogin(expired) {
+        clearSession();
+        const here = currentPage() + global.location.search;
+        global.location.replace(`login.html?next=${encodeURIComponent(here)}${expired ? '&expired=1' : ''}`);
     }
 
     function isAllowed(page, role) {
@@ -214,13 +218,31 @@
             global.location.replace(`${HOME_PAGE}?denied=1`);
             return null;
         }
+        verifyServerSession(session);
         return session;
     }
 
-    function logout() {
+    // ถาม Backend ว่า session ยังอยู่และเป็นคนเดียวกัน — ไม่อยู่ api() จะได้ 401 แล้วพาไปหน้าเข้าสู่ระบบเอง
+    // (เช่น ปิด/เปิด server ใหม่ session เดิมจะหายไป) ส่วน Backend ปิดอยู่ = ปล่อยให้หน้าแสดง error ตามปกติ
+    function verifyServerSession(session) {
+        api('/session').then((data) => {
+            const u = data && data.user;
+            if (!u || u.role !== session.role || String(u.user_id) !== String(session.user_id)) redirectToLogin(true);
+        }).catch(() => { /* 401 จัดการใน api() แล้ว */ });
+    }
+
+    // ออกจากระบบ: ทำลาย session ที่ Backend (POST /api/logout) แล้วล้างข้อมูลฝั่งเบราว์เซอร์
+    // ถ้าเรียก Backend ไม่สำเร็จ (เช่น server ปิดอยู่) ก็ยังล้างฝั่งเบราว์เซอร์ ไม่ให้ผู้ใช้ค้างอยู่ในระบบ
+    async function logout() {
+        try {
+            await api('/logout', { method: 'POST' });
+        } catch (err) {
+            console.warn('POST /api/logout ไม่สำเร็จ:', err);
+        }
         clearSession();
         global.location.href = 'login.html?logout=1';
     }
+
 
     // เติมชื่อผู้ใช้ / ซ่อนเมนูที่ role นี้ใช้ไม่ได้ / ผูกปุ่มออกจากระบบ
     function applySessionUi() {
@@ -446,7 +468,7 @@
     // ------------------------------------------------------------------
     // 4) รูปแบบข้อมูลที่ใช้ร่วมกัน (เบอร์โทร / เลขบัตรประชาชน)
     // ------------------------------------------------------------------
-    // ตรงกับ normalizeThaiPhone ใน Backend/route/auth.js: 0[689]X-XXX-XXXX
+    // เบอร์มือถือไทย 080-000-0000 (Backend ตรวจซ้ำเป็นตัวเลข 10 หลักใน auth.js → normalizePhone)
     const PHONE_PATTERN = /^0[689]\d-\d{3}-\d{4}$/;
 
     function formatPhoneInput(value) {
@@ -464,6 +486,15 @@
 
     function digitsOnly(value) {
         return String(value || '').replace(/\D/g, '');
+    }
+
+    // เลขประจำตัวประชาชน: 13 หลัก และหลักสุดท้ายตรงกับสูตรตรวจสอบ (ตรงกับ isValidThaiId ใน Backend/route/auth.js)
+    function isValidThaiId(value) {
+        const id = digitsOnly(value);
+        if (!/^\d{13}$/.test(id)) return false;
+        let sum = 0;
+        for (let i = 0; i < 12; i++) sum += Number(id.charAt(i)) * (13 - i);
+        return (11 - (sum % 11)) % 10 === Number(id.charAt(12));
     }
 
     // ทำให้ช่อง input จัดรูปแบบอัตโนมัติขณะพิมพ์ โดยไม่ให้เคอร์เซอร์กระโดดไปท้ายสุด
@@ -487,19 +518,27 @@
 
     document.addEventListener('DOMContentLoaded', applySessionUi);
 
+    // แก้ปุ่มเมนู (☰) บนมือถือ/iPad: Nifty สั่ง .click() ที่ลิงก์เมนูของหน้าปัจจุบันเองตอนเปิดเมนู
+    // ทำให้หน้าโหลดใหม่แทนการเปิดเมนู → ยกเลิกเฉพาะการคลิกที่สคริปต์สั่ง (ผู้ใช้กดเองยังเปลี่ยนหน้าได้ปกติ)
+    document.addEventListener('click', (e) => {
+        if (e.isTrusted) return;
+        const link = e.target && e.target.closest && e.target.closest('.mainnav a.nav-link[href]');
+        if (link) e.preventDefault();
+    }, true);
+
+    // สิ่งที่หน้าเว็บเรียกใช้ได้ผ่าน App.xxx
     global.App = {
-        API_BASE,
         ApiError,
         api,
         // auth
-        ROLES, PAGE_ROLES, HOME_PAGE,
-        getSession, saveSession, clearSession, guardPage, logout, isAllowed, safeNext,
+        HOME_PAGE,
+        getSession, saveSession, guardPage, safeNext,
         // ui
         escapeHtml, textOr, toDate, formatThaiDate, formatTime, thaiYear,
         PLACEHOLDER_IMG, imageUrl, imgFallbackAttr,
-        CASE_STATUS, CLOSED_STATUSES, isClosedStatus, statusBadge, priorityBadge, priorityRank,
+        CASE_STATUS, isClosedStatus, statusBadge, priorityBadge, priorityRank,
         parseCauses, fullName, renderState, toast, debounce,
         // formats
-        PHONE_PATTERN, formatPhoneInput, formatThaiIdInput, digitsOnly, attachFormatter,
+        PHONE_PATTERN, formatPhoneInput, formatThaiIdInput, digitsOnly, isValidThaiId, attachFormatter,
     };
 })(window);

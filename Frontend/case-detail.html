@@ -14,27 +14,31 @@
     <script src="common.js"></script>
     <script>App.guardPage(['admin', 'relative']);</script>
     <style>
-        .profile-img { width: 100%; max-width: 200px; height: 250px; object-fit: cover; border-radius: 10px; border: 3px solid var(--bs-border-color); margin-bottom: 15px; }
-        .info-label { font-size: 13px; color: var(--bs-secondary-color); font-weight: 600; margin-bottom: 2px; }
-        .info-value { font-size: 15px; font-weight: bold; margin-bottom: 15px; }
-        .status-badge { padding: 6px 12px; border-radius: 20px; font-weight: bold; font-size: 13px; }
+        .profile-img { width: 100%; max-width: 12.5rem; height: 15.625rem; object-fit: cover; border-radius: 0.625rem; border: 3px solid var(--bs-border-color); margin-bottom: 0.9375rem; }
+        .info-label { font-size: 0.8125rem; color: var(--bs-secondary-color); font-weight: 600; margin-bottom: 2px; }
+        .info-value { font-size: 0.9375rem; font-weight: bold; margin-bottom: 0.9375rem; }
+        .status-badge { padding: 0.375rem 0.75rem; border-radius: 1.25rem; font-weight: bold; font-size: 0.8125rem; }
         .profile-img { background: #e9ecef; }
+        @media (max-width: 575.98px) { .profile-img { max-width: 10rem; height: 12.5rem; } }
 
         /* Timeline Styles */
-        .timeline { position: relative; padding-left: 30px; margin-top: 20px; }
+        .timeline { position: relative; padding-left: 1.875rem; margin-top: 1.25rem; }
         .timeline::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background-color: var(--bs-border-color); border-radius: 3px; }
 
-        .timeline-item { position: relative; margin-bottom: 30px; }
-        .timeline-marker { position: absolute; left: -36px; top: 0; width: 15px; height: 15px; border-radius: 50%; background-color: var(--bs-primary); border: 3px solid var(--bs-card-bg); box-shadow: 0 0 0 2px var(--bs-primary); z-index: 1; }
+        .timeline-item { position: relative; margin-bottom: 1.875rem; }
+        .timeline-marker { position: absolute; left: -2.25rem; top: 0; width: 0.9375rem; height: 0.9375rem; border-radius: 50%; background-color: var(--bs-primary); border: 3px solid var(--bs-card-bg); box-shadow: 0 0 0 2px var(--bs-primary); z-index: 1; }
         .timeline-marker.status-verified { background-color: #2ecc71; box-shadow: 0 0 0 2px #2ecc71; }
         .timeline-marker.status-invalid { background-color: #e74c3c; box-shadow: 0 0 0 2px #e74c3c; }
         .timeline-marker.status-pending { background-color: #f1c40f; box-shadow: 0 0 0 2px #f1c40f; }
 
-        .timeline-content { background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 15px; position: relative; }
-        .timeline-content::before { content: ''; position: absolute; left: -8px; top: 5px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 8px solid var(--bs-border-color); }
-        .timeline-content::after { content: ''; position: absolute; left: -7px; top: 6px; width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-right: 7px solid var(--bs-tertiary-bg); }
+        .timeline-content { background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: 0.5rem; padding: 0.9375rem; position: relative; }
+        .timeline-content::before { content: ''; position: absolute; left: -0.5rem; top: 0.3125rem; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 8px solid var(--bs-border-color); }
+        .timeline-content::after { content: ''; position: absolute; left: -0.4375rem; top: 0.375rem; width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-right: 7px solid var(--bs-tertiary-bg); }
 
-        .clue-img { max-width: 100%; max-height: 150px; border-radius: 6px; margin-top: 10px; cursor: pointer; border: 1px solid var(--bs-border-color); }
+        .clue-img { max-width: 100%; max-height: 9.375rem; border-radius: 0.375rem; margin-top: 0.625rem; cursor: pointer; border: 1px solid var(--bs-border-color); }
+        .clue-item { border: 1px solid var(--bs-border-color); border-left: 4px solid #f1c40f; border-radius: 0.5rem; padding: 0.9375rem; margin-bottom: 0.9375rem; }
+        .clue-item.clue-useful { border-left-color: #2ecc71; }
+        .clue-item.clue-false { border-left-color: #e74c3c; opacity: .8; }
     </style>
 </head>
 <body class="out-quart">
@@ -218,11 +222,19 @@
 
                      <div class="card mb-4">
                         <div class="card-body">
-                           <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3 flex-wrap gap-2">
-                              <h4 class="fw-bold m-0 text-primary"><i class="fa-solid fa-route me-2"></i>ไทม์ไลน์สถานะเคส</h4>
+                           <h4 class="fw-bold mb-3 text-primary border-bottom pb-3"><i class="fa-solid fa-route me-2"></i>ไทม์ไลน์สถานะเคส</h4>
+                           <div class="timeline" id="timeline"></div>
+                        </div>
+                     </div>
+
+                     <!-- เบาะแสของเคส: GET /api/cases/:id/clues · เจ้าหน้าที่ตรวจเบาะแส: PATCH /api/clues/:id -->
+                     <div class="card mb-4">
+                        <div class="card-body">
+                           <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-3 flex-wrap gap-2">
+                              <h4 class="fw-bold m-0 text-primary"><i class="fa-solid fa-lightbulb me-2"></i>เบาะแสจากผู้พบเห็น <span class="badge bg-primary-subtle text-primary-emphasis fs-6 align-middle" id="clueCount"></span></h4>
                               <a href="add-clue.html" class="btn btn-primary fw-bold no-print" id="addClueLink"><i class="fa-solid fa-plus me-1"></i> แจ้งเบาะแสเพิ่ม</a>
                            </div>
-                           <div class="timeline" id="timeline"></div>
+                           <div id="clueList"></div>
                         </div>
                      </div>
 
@@ -270,6 +282,18 @@
             [S.CLOSED]:     [{ to: S.RESUMED, endpoint: 'resume-search', label: 'กลับมาค้นหาอีกครั้ง', icon: 'fa-rotate-right', cls: 'btn-outline-warning' }],
             [S.RESUMED]:    [{ to: S.SEARCHING, endpoint: 'start-search', label: 'เริ่มค้นหาอีกครั้ง', icon: 'fa-bullhorn', cls: 'btn-warning' }],
         };
+
+        // สถานะเบาะแส (ตรงกับ CLUE_STATUSES ใน missing.route.js)
+        const CLUE_STYLE = {
+            'รอตรวจสอบ':   { badge: 'bg-warning text-dark', icon: 'fa-hourglass-half', item: '' },
+            'เป็นประโยชน์': { badge: 'bg-success', icon: 'fa-circle-check', item: 'clue-useful' },
+            'ข้อมูลเท็จ':   { badge: 'bg-danger', icon: 'fa-circle-xmark', item: 'clue-false' },
+        };
+        const CLUE_ACTIONS = [
+            { to: 'เป็นประโยชน์', label: 'เป็นประโยชน์', cls: 'btn-outline-success', icon: 'fa-circle-check' },
+            { to: 'ข้อมูลเท็จ', label: 'ข้อมูลเท็จ', cls: 'btn-outline-danger', icon: 'fa-circle-xmark' },
+            { to: 'รอตรวจสอบ', label: 'กลับเป็นรอตรวจสอบ', cls: 'btn-outline-secondary', icon: 'fa-rotate-left' },
+        ];
 
         const esc = App.escapeHtml;
         const t = (v, f) => App.textOr(v, f);
@@ -415,6 +439,85 @@
             }).join('');
         }
 
+        function clueBadge(status) {
+            const st = CLUE_STYLE[status] || CLUE_STYLE['รอตรวจสอบ'];
+            return `<span class="badge ${st.badge}"><i class="fa-solid ${st.icon} me-1"></i>${esc(t(status, 'รอตรวจสอบ'))}</span>`;
+        }
+
+        function renderClues(clues) {
+            const box = document.getElementById('clueList');
+            // ญาติไม่เห็นเบาะแสที่เจ้าหน้าที่ตัดสินว่าเป็นข้อมูลเท็จ
+            const list = (Array.isArray(clues) ? clues : []).filter(x => isAdmin || x.clue_status !== 'ข้อมูลเท็จ');
+            const pending = list.filter(x => x.clue_status === 'รอตรวจสอบ').length;
+            document.getElementById('clueCount').textContent = list.length ? `${list.length} รายการ${isAdmin && pending ? ` · รอตรวจสอบ ${pending}` : ''}` : '';
+            if (list.length === 0) {
+                App.renderState(box, 'empty', 'ยังไม่มีเบาะแสสำหรับเคสนี้');
+                return;
+            }
+            box.innerHTML = list.map(x => {
+                const time = App.formatTime(x.clue_time);
+                const place = [t(x.clue_location_detail, ''),
+                    t(x.clue_subdistrict, '') && `ต.${t(x.clue_subdistrict)}`,
+                    t(x.clue_district, '') && `อ.${t(x.clue_district)}`,
+                    t(x.clue_province, '') && `จ.${t(x.clue_province)}`].filter(Boolean).join(' ') || '-';
+                // ข้อมูลผู้แจ้งเบาะแสแสดงเฉพาะเจ้าหน้าที่
+                const informant = x.is_anonymous ? 'ไม่ประสงค์ออกนาม'
+                    : [t(x.informant_name, ''), t(x.informant_phone, '')].filter(Boolean).join(' · ') || '-';
+                const contact = [t(x.clue_contact_source, ''), t(x.clue_contact_detail, '')].filter(Boolean).join(': ');
+                const img = t(x.clue_image_url, '');
+                const actions = isAdmin ? CLUE_ACTIONS.filter(a => a.to !== x.clue_status).map(a =>
+                    `<button type="button" class="btn ${a.cls} btn-sm" data-clue="${esc(x.clue_id)}" data-status="${esc(a.to)}"><i class="fa-solid ${a.icon} me-1"></i>${esc(a.label)}</button>`).join('') : '';
+                return `
+                <div class="clue-item ${(CLUE_STYLE[x.clue_status] || {}).item || ''}">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                        <div>${clueBadge(x.clue_status)} ${t(x.clue_confidence, '') ? `<span class="badge bg-light text-dark border">ความมั่นใจ: ${esc(x.clue_confidence)}</span>` : ''}</div>
+                        <span class="text-body-secondary small">เบาะแส #${esc(x.clue_id)} · แจ้งเมื่อ ${esc(App.formatThaiDate(x.clue_created_date, { withTime: true }))}</span>
+                    </div>
+                    <div class="row">
+                        <div class="${img ? 'col-md-8' : 'col-12'}">
+                            <p class="mb-2"><i class="fa-solid fa-calendar-day text-primary me-1"></i><strong>พบเห็นเมื่อ:</strong> ${esc(App.formatThaiDate(x.clue_date, { month: 'long' }))}${time ? ` เวลา ${esc(time)}` : ''}</p>
+                            <p class="mb-2"><i class="fa-solid fa-location-dot text-primary me-1"></i><strong>สถานที่:</strong> ${esc(place)}</p>
+                            <p class="mb-2" style="white-space: pre-line;">${esc(t(x.clue_description))}</p>
+                            ${isAdmin ? `<p class="mb-0 small text-body-secondary"><i class="fa-solid fa-user me-1"></i>ผู้แจ้ง: ${esc(informant)}${contact ? ` · ช่องทาง ${esc(contact)}` : ''}</p>` : ''}
+                        </div>
+                        ${img ? `<div class="col-md-4 text-center">
+                            <a href="${esc(App.imageUrl(img))}" target="_blank" rel="noopener" title="เปิดรูปขนาดเต็ม"><img src="${esc(App.imageUrl(img))}" ${App.imgFallbackAttr()} class="clue-img" alt="ภาพประกอบเบาะแส"></a>
+                        </div>` : ''}
+                    </div>
+                    ${actions ? `<div class="d-flex flex-wrap gap-2 mt-3 no-print">${actions}</div>` : ''}
+                </div>`;
+            }).join('');
+            box.querySelectorAll('[data-clue]').forEach(btn => btn.addEventListener('click', () => updateClueStatus(btn)));
+        }
+
+        // GET /api/cases/:id/clues → { success, clues: [...] }
+        async function loadClues() {
+            const box = document.getElementById('clueList');
+            try {
+                const data = await App.api(`/cases/${encodeURIComponent(caseId)}/clues`);
+                renderClues(data.clues);
+            } catch (err) {
+                console.error('GET /api/cases/:id/clues ล้มเหลว:', err);
+                App.renderState(box, 'error', `โหลดเบาะแสไม่สำเร็จ: ${err.message}`, { onRetry: loadClues });
+            }
+        }
+
+        // PATCH /api/clues/:id { clue_status }
+        async function updateClueStatus(btn) {
+            const group = btn.parentElement.querySelectorAll('button');
+            group.forEach(b => { b.disabled = true; });
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> กำลังบันทึก...';
+            try {
+                const res = await App.api(`/clues/${encodeURIComponent(btn.dataset.clue)}`, { method: 'PATCH', json: { clue_status: btn.dataset.status } });
+                App.toast(res.message || 'อัปเดตเบาะแสแล้ว', 'success');
+                await loadClues();
+            } catch (err) {
+                console.error('PATCH /api/clues/:id ล้มเหลว:', err);
+                App.toast(`อัปเดตเบาะแสไม่สำเร็จ: ${err.message}`, 'danger');
+                await loadClues();
+            }
+        }
+
         function renderStatusActions(c) {
             const card = document.getElementById('statusCard');
             if (!isAdmin) { card.remove(); return; }
@@ -452,7 +555,7 @@
                 const description = document.getElementById('statusDescription').value.trim();
                 const res = await App.api(`/cases/${encodeURIComponent(caseId)}/${pendingAction.endpoint}`, {
                     method: 'POST',
-                    json: { logged_by: (session && session.name) || 'เจ้าหน้าที่', ...(description ? { description } : {}) },
+                    json: description ? { description } : {}, // ชื่อผู้บันทึก Backend ใช้จาก session
                 });
                 App.toast(res.message || 'อัปเดตสถานะเรียบร้อยแล้ว', 'success');
                 pendingAction = null;
@@ -469,6 +572,7 @@
         });
 
         // GET /api/cases/:id → { success, case, status_logs, police_reports }
+        // silent = โหลดซ้ำหลังเปลี่ยนสถานะ (ไม่ซ่อนหน้า ไม่โหลดเบาะแสใหม่)
         async function loadCase(silent) {
             const stateBox = document.getElementById('pageState');
             const content = document.getElementById('caseContent');
@@ -484,21 +588,18 @@
             }
             try {
                 const data = await App.api(`/cases/${encodeURIComponent(caseId)}`);
-                // รองรับทั้งรูปแบบ { case, status_logs, police_reports } และแบบส่งแถวเคสตรงๆ
-                const c = (data && data.case) ? data.case : data;
-                if (!c || c.case_id === undefined) throw new App.ApiError('ข้อมูลเคสที่ได้รับไม่ถูกต้อง', 200, data);
-                let logs = data.status_logs;
-                if (!Array.isArray(logs)) {
-                    try { logs = (await App.api(`/cases/${encodeURIComponent(caseId)}/status-logs`)).status_logs; }
-                    catch (e) { console.warn('โหลดประวัติสถานะไม่สำเร็จ:', e); logs = []; }
-                }
+                const c = data.case;
                 document.title = `เคส ${c.case_id} - ${App.fullName(c.missingperson_title, c.missingperson_name)} - Thai PBS Center`;
                 renderProfile(c);
-                renderTimeline(logs);
+                renderTimeline(data.status_logs);
                 renderPoliceReports(data.police_reports);
                 renderStatusActions(c);
                 stateBox.innerHTML = '';
                 content.classList.remove('d-none');
+                if (!silent) {
+                    App.renderState(document.getElementById('clueList'), 'loading', 'กำลังโหลดเบาะแส...');
+                    loadClues();
+                }
             } catch (err) {
                 console.error('GET /api/cases/:id ล้มเหลว:', err);
                 if (silent) { App.toast(`โหลดข้อมูลล่าสุดไม่สำเร็จ: ${err.message}`, 'danger'); return; }

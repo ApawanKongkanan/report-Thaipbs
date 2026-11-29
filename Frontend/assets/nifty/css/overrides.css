@@ -64,3 +64,94 @@
     .root { display: block !important; }
     .card:hover { transform: none; box-shadow: none; }
 }
+
+/* --------------------------------------------------------------------------
+   4) ขนาดตามหน้าจอ (Responsive scale)
+   Nifty/Bootstrap ใช้หน่วย rem เกือบทั้งหมด จึงขยายตัวอักษรรากตามความกว้างจอ
+   แล้วทุกอย่าง (ตัวอักษร ปุ่ม เมนู ระยะห่าง การ์ด กราฟ) จะใหญ่ขึ้นตามสัดส่วน
+     มือถือ/แท็บเล็ต/โน้ตบุ๊ก ≤ 1366px = 16px · 1920px ≈ 18px
+     2560px ≈ 20px · 3840px (4K) สูงสุด 23px
+   -------------------------------------------------------------------------- */
+html { font-size: clamp(16px, calc(0.36vw + 11px), 23px); }
+
+/* ตัวอักษรเนื้อหาเดิมของ template เล็กมาก (0.75rem = 12px) → 0.875rem */
+:root, [data-bs-theme=light] { --bs-body-font-size: 0.875rem; }
+
+/* การ์ดที่สร้างเอง (.form-card, .step-container, .stat-card ฯลฯ) ใช้ var(--bs-card-bg) ซึ่ง template กำหนดไว้แค่ใน .card
+   ทำให้พื้นหลังโปร่งใส → กำหนดค่าให้ทั้งหน้าเป็นสีพื้นการ์ด (ขาว) ตามที่ออกแบบไว้ */
+:root, [data-bs-theme=light] { --bs-card-bg: var(--bs-component-bg, #fff); }
+
+/* ช่องกรอกและปุ่มของ template เล็กกว่าตัวอักษรเนื้อหา → ใช้ขนาดเดียวกัน */
+.form-control, .form-select, .input-group-text { font-size: var(--bs-body-font-size); }
+.form-control-sm, .form-select-sm { font-size: calc(var(--bs-body-font-size) * 0.9); }
+.form-control-lg, .form-select-lg { font-size: calc(var(--bs-body-font-size) * 1.15); }
+.btn { --bs-btn-font-size: var(--bs-body-font-size); }
+.btn-sm { --bs-btn-font-size: calc(var(--bs-body-font-size) * 0.9); }
+.btn-lg { --bs-btn-font-size: calc(var(--bs-body-font-size) * 1.15); }
+
+/* หัวข้อย่อยและตัวอักษรขนาดเล็กของ template (0.75rem) อ่านยาก → เพิ่มลำดับขนาดให้ชัดขึ้น */
+h4, .h4 { font-size: 1.25rem; }
+h5, .h5 { font-size: 1.125rem; }
+h6, .h6 { font-size: 1rem; }
+.fs-6 { font-size: 0.9375rem !important; }
+.badge { --bs-badge-font-size: 0.8em; }
+.dropdown-menu { --bs-dropdown-font-size: var(--bs-body-font-size); }
+
+/* --------------------------------------------------------------------------
+   5) มือถือและแท็บเล็ต (iPhone / Android / iPad)
+   -------------------------------------------------------------------------- */
+/* มือถือ: ตัวอักษรเนื้อหา 15px อ่านง่ายขึ้น */
+@media (max-width: 575.98px) {
+    :root, [data-bs-theme=light] { --bs-body-font-size: 0.9375rem; --nf-content-title-size: 1.625rem; }
+    .badge { white-space: normal; }
+}
+
+/* แท็บ: เลื่อนแนวนอนแทนการขึ้นบรรทัดใหม่บนจอแคบ */
+@media (max-width: 767.98px) {
+    .nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .nav-tabs .nav-link { white-space: nowrap; }
+}
+
+/* จอสัมผัส: ช่องกรอกต้องไม่เล็กกว่า 16px ไม่เช่นนั้น iPhone/iPad จะซูมหน้าจอเองเมื่อแตะ และขยายพื้นที่กดของปุ่มเล็ก */
+@media (pointer: coarse) {
+    .form-control, .form-select, .input-group-text { font-size: max(16px, var(--bs-body-font-size)); }
+    .btn-sm { min-height: 2.25rem; }
+    .pagination .page-link { min-width: 2.5rem; min-height: 2.5rem; display: flex; align-items: center; justify-content: center; }
+}
+
+canvas { max-width: 100%; }
+
+/* ปุ่มลอย "กลับขึ้นด้านบน" บังปุ่มอื่นบนจอเล็ก */
+@media (max-width: 767.98px) {
+    .scroll-container { display: none !important; }
+}
+
+/* ตาราง → การ์ดบนมือถือ: ใส่ class "table-cards" ที่ <table> และ data-label ที่ <td> */
+@media (max-width: 767.98px) {
+    .table-cards > thead { display: none; }
+    .table-cards, .table-cards > tbody, .table-cards > tbody > tr, .table-cards > tbody > tr > td { display: block; width: 100%; }
+    .table-cards.table > tbody > tr { position: relative; padding: 0.875rem 1rem; border-bottom: var(--bs-border-width) solid var(--bs-border-color); }
+    .table-cards.table > tbody > tr > td { border: 0; padding: 0.125rem 0; text-align: left !important; }
+    .table-cards > tbody > tr > td[data-label]::before {
+        content: attr(data-label); display: block; margin-top: 0.5rem;
+        font-size: 0.75rem; font-weight: 600; color: var(--bs-secondary-color);
+    }
+    .table-cards td.cell-action .btn { width: 100%; margin-top: 0.625rem; }
+    /* รูปอยู่ซ้าย ข้อมูลอยู่ขวา */
+    .table-cards > tbody > tr:has(> td.cell-img) { padding-left: 4.75rem; min-height: 4.5rem; }
+    .table-cards.table > tbody > tr > td.cell-img { position: absolute; left: 1rem; top: 0.875rem; width: auto; padding: 0; }
+    /* แบบ 2 คอลัมน์ (ตารางรายเคสในแดชบอร์ด) */
+    .table-cards--grid.table > tbody > tr:not(:has(> td[colspan])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+    .table-cards--grid > tbody > tr > td.cell-wide { grid-column: 1 / -1; }
+}
+
+/* ฟอร์มหลายขั้นตอน: ปุ่ม ย้อนกลับ/ถัดไป ติดขอบล่างจอบนมือถือ ไม่ต้องเลื่อนหา */
+@media (max-width: 767.98px) {
+    .form-step-nav {
+        position: sticky; bottom: 0; z-index: 5;
+        margin: 1.5rem -1.25rem -1.25rem !important; padding: 0.75rem 1.25rem !important;
+        background: var(--bs-card-bg); border-radius: 0 0 var(--bs-card-border-radius) var(--bs-card-border-radius);
+        box-shadow: 0 -0.25rem 0.75rem rgba(26, 29, 33, 0.08);
+    }
+    .form-step-nav .btn { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
+}
