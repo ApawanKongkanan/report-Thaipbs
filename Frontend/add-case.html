@@ -1269,6 +1269,7 @@
             fd.set('urgency_level', val('urgency_level'));
             fd.set('police_province', val('police_province_select'));
             fd.set('police_station', val('police_station_select'));
+            fd.set('police_station_phone', val('police_station_phone'));
             fd.set('missing_gender', val('missing_gender'));
             fd.set('case_notes', composeCaseNotes());
             if (session && session.role === 'admin') fd.set('staff_id', String(session.user_id));
