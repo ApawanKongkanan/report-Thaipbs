@@ -18,12 +18,12 @@
         /* Step Indicator */
         .step-container { display: flex; justify-content: space-between; background: var(--bs-card-bg); padding: 1.25rem 1.875rem; border-radius: var(--bs-card-border-radius); box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 1.5625rem; }
         .step-container, .content-body { max-width: 90rem; margin-left: auto; margin-right: auto; }
-        .step-item { text-align: center; flex-grow: 1; position: relative; color: #b2bec3; font-weight: 600; font-size: 0.8125rem; transition: color 0.3s; }
+        .step-item { text-align: center; flex-grow: 1; position: relative; color: #5a6169; font-weight: 600; font-size: 0.8125rem; transition: color 0.3s; }
         .step-item.active { color: var(--bs-primary); }
-        .step-item.completed { color: #2ecc71; }
+        .step-item.completed { color: #3d7a03; }
         .step-circle { width: 1.875rem; height: 1.875rem; border: 2px solid #b2bec3; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.5rem auto; background: var(--bs-card-bg); font-weight: bold; transition: all 0.3s; }
         .step-item.active .step-circle { border-color: var(--bs-primary); background: var(--bs-primary); color: white; }
-        .step-item.completed .step-circle { border-color: #2ecc71; background: #2ecc71; color: white; }
+        .step-item.completed .step-circle { border-color: #3d7a03; background: #3d7a03; color: white; }
 
         .form-step { display: none; }
         .form-step.active { display: block; animation: fadeIn 0.4s ease; }
@@ -44,7 +44,7 @@
         .cause-box.selected .rank-badge { display: flex; }
 
         .upload-preview { max-width: 100%; max-height: 12.5rem; object-fit: contain; border-radius: 0.5rem; display: none; margin-top: 0.9375rem; border: 1px dashed var(--bs-border-color); padding: 0.3125rem; }
-        .ocr-box { background: var(--bs-tertiary-bg); border-left: 4px solid #17a2b8; padding: 0.9375rem; border-radius: 0 0.5rem 0.5rem 0; font-size: 0.875rem; }
+        .ocr-box { border-top: 1px solid #9ad3e0; padding: 0.9375rem 0 0; font-size: 0.875rem; }
 
         @media (max-width: 991px) {
             .step-container { overflow-x: auto; white-space: nowrap; padding: 0.9375rem; justify-content: flex-start; gap: 1.25rem; -webkit-overflow-scrolling: touch; margin-bottom: 0.9375rem; }
@@ -77,7 +77,7 @@
                      <i class="fa-solid fa-bars"></i>
                   </button>
                   <div class="vr mx-1 d-none d-md-block"></div>
-                  <h5 class="m-0 d-none d-md-block text-body-secondary fw-normal">เพิ่มเคสคนหาย</h5>
+                  <span class="header-subtitle m-0 d-none d-md-block fs-5 fw-normal">เพิ่มเคสคนหาย</span>
                </div>
 
                <div class="header__content-end">
@@ -456,7 +456,7 @@
                             <label class="form-label fw-bold text-primary d-block mb-3 req" for="missing_img_input"><i class="fa-solid fa-image"></i> อัปโหลดรูปภาพคนหาย (หน้าตรงหรือชัดเจนที่สุด)</label>
                             <input type="file" class="form-control mx-auto" style="max-width: 25rem;" id="missing_img_input" name="missing_image" accept="image/*" onchange="previewImage(this, 'missing_img_preview')">
                             <div class="form-text">ไฟล์รูปภาพ (JPG, PNG, WEBP) ขนาดไม่เกิน 10 MB</div>
-                            <img id="missing_img_preview" class="upload-preview mx-auto mt-3" alt="รูปคนหาย">
+                            <img id="missing_img_preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="upload-preview mx-auto mt-3" alt="รูปคนหาย">
                         </div>
                     </div>
                 </div>
@@ -486,13 +486,13 @@
                             <label class="form-label fw-bold text-success d-block mb-3 req" for="police_doc_input"><i class="fa-solid fa-file-invoice"></i> อัปโหลดรูปใบแจ้งความ / บันทึกประจำวัน</label>
                             <input type="file" class="form-control mx-auto" style="max-width: 25rem;" id="police_doc_input" name="police_document" accept="image/*" onchange="previewImage(this, 'police_doc_preview')">
                             <div class="form-text">อัปโหลดแล้วระบบจะอ่านข้อความอัตโนมัติ (OCR) และกรอกข้อมูลใบแจ้งความด้านล่างให้</div>
-                            <img id="police_doc_preview" class="upload-preview mx-auto mt-3" alt="ใบแจ้งความ">
+                            <img id="police_doc_preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="upload-preview mx-auto mt-3" alt="ใบแจ้งความ">
                         </div>
                     </div>
 
                     <div class="card p-3 shadow-sm border-info bg-light">
-                        <h6 class="fw-bold text-info m-0"><i class="fa-solid fa-wand-magic-sparkles"></i> ข้อมูลใบแจ้งความ (อ่านอัตโนมัติด้วย OCR — ตรวจสอบและแก้ไขได้)</h6>
-                        <div class="ocr-box mt-3 text-dark bg-white border" id="ocr_live_text">
+                        <h5 class="h6 fw-bold text-info m-0"><i class="fa-solid fa-wand-magic-sparkles"></i> ข้อมูลใบแจ้งความ (อ่านอัตโนมัติด้วย OCR — ตรวจสอบและแก้ไขได้)</h5>
+                        <div class="ocr-box mt-3 text-dark" id="ocr_live_text">
                             <div class="text-muted text-center p-2">[ระบบจะดึงข้อความอัตโนมัติเมื่ออัปโหลดรูปใบแจ้งความ หรือกรอกข้อมูลเองด้านล่างได้]</div>
                         </div>
                         <div class="row g-3 mt-1" id="policeReportFields">
@@ -512,21 +512,21 @@
                     <h4 class="fw-bold mb-4 text-primary"><i class="fa-solid fa-circle-check"></i> 6. ตรวจสอบข้อมูลก่อนบันทึก</h4>
                     <div class="row g-4">
                         <div class="col-lg-8 col-12">
-                            <div class="alert alert-secondary p-4 rounded" id="previewBox" style="line-height: 1.8; font-size: 0.9375rem; border-left: 5px solid var(--bs-primary); background-color: var(--bs-tertiary-bg);"></div>
+                            <div class="alert alert-secondary p-4 rounded" id="previewBox" style="line-height: 1.8; font-size: 0.9375rem; border: 1px solid var(--bs-primary-border-subtle, #b6c3dc); background-color: var(--bs-tertiary-bg);"></div>
                             <label class="form-label fw-bold" for="case_notes_input">หมายเหตุเพิ่มเติมสำหรับเจ้าหน้าที่ (ถ้ามี)</label>
                             <textarea class="form-control" id="case_notes_input" rows="3" maxlength="1000" placeholder="เช่น ข้อมูลการแต่งกายวันที่หาย โรคประจำตัว หรือบุคคลที่น่าจะติดต่อได้"></textarea>
                             <div class="form-text">ระบบจะรวมช่องทางรับแจ้ง ช่วงเวลาที่หาย และข้อมูลเพิ่มเติมไว้ในบันทึกของเคสให้อัตโนมัติ</div>
                         </div>
                         <div class="col-lg-4 col-12">
                             <div class="bg-light p-3 rounded border text-center h-100">
-                                <h6 class="fw-bold mb-3"><i class="fa-solid fa-images"></i> ภาพหลักฐานแนบ</h6>
+                                <h5 class="h6 fw-bold mb-3"><i class="fa-solid fa-images"></i> ภาพหลักฐานแนบ</h5>
                                 <div class="mb-4">
                                     <small class="text-muted d-block mb-2">รูปคนหาย:</small>
-                                    <img id="final_missing_preview" style="width:8.75rem; height:8.75rem; object-fit:cover; border-radius:0.5rem; background:#e9ecef; border:1px solid #ced4da;" alt="ยังไม่อัปโหลด">
+                                    <img id="final_missing_preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="width:8.75rem; height:8.75rem; object-fit:cover; border-radius:0.5rem; background:#e9ecef; border:1px solid #ced4da;" alt="ยังไม่อัปโหลด">
                                 </div>
                                 <div>
                                     <small class="text-muted d-block mb-2">ใบแจ้งความ:</small>
-                                    <img id="final_police_preview" style="width:8.75rem; height:8.75rem; object-fit:cover; border-radius:0.5rem; background:#e9ecef; border:1px solid #ced4da;" alt="ยังไม่อัปโหลด">
+                                    <img id="final_police_preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="width:8.75rem; height:8.75rem; object-fit:cover; border-radius:0.5rem; background:#e9ecef; border:1px solid #ced4da;" alt="ยังไม่อัปโหลด">
                                 </div>
                             </div>
                         </div>
@@ -534,7 +534,7 @@
 
                     <!-- พบเคสซ้ำที่ยังเปิดอยู่ (409 duplicate_open_case) -->
                     <div class="alert alert-warning mt-4 d-none" id="duplicatePanel" role="alert">
-                        <h6 class="fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i> พบเคสของบุคคลนี้ที่กำลังดำเนินการอยู่แล้ว</h6>
+                        <h5 class="h6 fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i> พบเคสของบุคคลนี้ที่กำลังดำเนินการอยู่แล้ว</h5>
                         <p class="mb-2" id="duplicateText"></p>
                         <div class="d-flex flex-wrap gap-2">
                             <a href="#" target="_blank" rel="noopener" class="btn btn-outline-dark btn-sm fw-bold" id="duplicateLink"><i class="fa-solid fa-up-right-from-square me-1"></i> เปิดดูเคสเดิม</a>

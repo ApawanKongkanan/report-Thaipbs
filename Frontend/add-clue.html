@@ -18,12 +18,12 @@
         /* Step Indicator (4 Steps) */
         .step-container { display: flex; justify-content: space-between; background: var(--bs-card-bg); padding: 1.25rem 1.875rem; border-radius: var(--bs-card-border-radius); box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 1.5625rem; }
         .step-container, .content-body { max-width: 75rem; margin-left: auto; margin-right: auto; }
-        .step-item { text-align: center; flex-grow: 1; position: relative; color: #b2bec3; font-weight: 600; font-size: 0.875rem; transition: color 0.3s; }
+        .step-item { text-align: center; flex-grow: 1; position: relative; color: #5a6169; font-weight: 600; font-size: 0.875rem; transition: color 0.3s; }
         .step-item.active { color: var(--bs-primary); }
-        .step-item.completed { color: #2ecc71; }
+        .step-item.completed { color: #3d7a03; }
         .step-circle { width: 2.1875rem; height: 2.1875rem; border: 2px solid #b2bec3; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.5rem auto; background: var(--bs-card-bg); font-weight: bold; transition: all 0.3s; font-size: 1rem; }
         .step-item.active .step-circle { border-color: var(--bs-primary); background: var(--bs-primary); color: white; }
-        .step-item.completed .step-circle { border-color: #2ecc71; background: #2ecc71; color: white; }
+        .step-item.completed .step-circle { border-color: #3d7a03; background: #3d7a03; color: white; }
 
         .form-step { display: none; }
         .form-step.active { display: block; animation: fadeIn 0.4s ease; }
@@ -72,7 +72,7 @@
                      <i class="fa-solid fa-bars"></i>
                   </button>
                   <div class="vr mx-1 d-none d-md-block"></div>
-                  <h5 class="m-0 d-none d-md-block text-body-secondary fw-normal">แจ้งเบาะแสคนหาย</h5>
+                  <span class="header-subtitle m-0 d-none d-md-block fs-5 fw-normal">แจ้งเบาะแสคนหาย</span>
                </div>
 
                <div class="header__content-end">
@@ -279,7 +279,7 @@
                         </div>
 
                         <div class="row g-3 mb-4">
-                           <h6 class="fw-bold w-100 mb-0"><i class="fa-solid fa-location-crosshairs"></i> พิกัดสถานที่ที่พบเห็นเบาะแส</h6>
+                           <h5 class="h6 fw-bold w-100 mb-0"><i class="fa-solid fa-location-crosshairs"></i> พิกัดสถานที่ที่พบเห็นเบาะแส</h5>
                            <div class="col-12"><label class="form-label fw-bold req" for="clue_location_detail">จุดสังเกตสำคัญ (ชื่อร้าน, ซอย, ถนน)</label><input type="text" class="form-control" id="clue_location_detail" maxlength="500" placeholder="ระบุจุดสังเกต..."></div>
                            <div class="col-md-3 col-6"><label class="form-label fw-bold text-success" for="zipcode">📮 รหัสไปรษณีย์ (ถ้าทราบ)</label><input type="text" inputmode="numeric" class="form-control border-success fw-bold" id="zipcode" placeholder="เช่น 10900" maxlength="5"></div>
                            <div class="col-md-3 col-6"><label class="form-label text-body-secondary" for="subdistrict">ตำบล / แขวง</label><input type="text" class="form-control" id="subdistrict" maxlength="100"></div>
@@ -297,11 +297,11 @@
                            <div class="col-12 bg-body-tertiary p-4 rounded border text-center">
                               <label class="form-label fw-bold text-primary d-block mb-3" for="clue_img_input"><i class="fa-solid fa-image"></i> อัปโหลดรูปภาพ / ภาพจากกล้องวงจรปิด (ถ้ามี)</label>
                               <input type="file" class="form-control mx-auto" style="max-width: 25rem;" id="clue_img_input" accept="image/*" onchange="previewImage(this, 'clue_img_preview')">
-                              <img id="clue_img_preview" class="upload-preview mx-auto mt-3" alt="รูปเบาะแส">
+                              <img id="clue_img_preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="upload-preview mx-auto mt-3" alt="รูปเบาะแส">
                            </div>
                         </div>
 
-                        <div class="alert alert-secondary p-4 rounded mt-4" id="previewBox" style="line-height: 1.8; font-size: 0.9375rem; border-left: 5px solid var(--bs-primary);">
+                        <div class="alert alert-secondary p-4 rounded mt-4" id="previewBox" style="line-height: 1.8; font-size: 0.9375rem; border: 1px solid var(--bs-primary-border-subtle, #b6c3dc);">
                            <!-- Preview content goes here -->
                         </div>
                         <div class="alert alert-danger mt-3 d-none" id="submitError" role="alert"></div>
@@ -674,6 +674,7 @@
             fd.set('subdistrict', val('subdistrict'));
             fd.set('district', val('district'));
             fd.set('province', val('province'));
+            fd.set('zipcode', val('zipcode'));
             // ผู้แจ้ง (staff_id / people_id) Backend อ่านจาก session เอง ไม่ต้องส่ง
             const file = $('clue_img_input').files[0];
             if (file) fd.set('clue_image', file);

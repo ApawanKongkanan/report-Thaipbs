@@ -11,17 +11,19 @@
     // ------------------------------------------------------------------
     // 1) ที่อยู่ Backend
     //    - เปิดผ่าน Express (node server.js) → ใช้ origin เดียวกัน
-    //    - เปิดไฟล์ตรง (file://) หรือผ่าน VS Code Live Server (พอร์ต 5500) → ชี้ไปที่ localhost:5000
+    //    - เปิดไฟล์ตรง (file://) หรือผ่าน VS Code Live Server (พอร์ต 5500) → ชี้ไปที่ localhost:5050 (PORT ใน Backend/.env)
+    //      (ไม่ใช้ 5000 เพราะบน macOS พอร์ต 5000 ถูก AirPlay Receiver จองไว้)
     //    - ต้องการชี้ที่อื่น: localStorage.setItem('apiBaseOverride', 'https://...')
     // ------------------------------------------------------------------
+    const DEV_API_PORT = '5050';
     function resolveApiBase() {
         try {
             const override = localStorage.getItem('apiBaseOverride');
             if (override) return override.replace(/\/+$/, '');
         } catch (_) { /* ignore */ }
         const loc = global.location;
-        if (loc.protocol === 'file:') return 'http://localhost:5000';
-        if (['5500', '5501', '5502'].includes(loc.port)) return `${loc.protocol}//${loc.hostname}:5000`;
+        if (loc.protocol === 'file:') return `http://localhost:${DEV_API_PORT}`;
+        if (['5500', '5501', '5502'].includes(loc.port)) return `${loc.protocol}//${loc.hostname}:${DEV_API_PORT}`;
         return loc.origin;
     }
     const API_BASE = resolveApiBase();

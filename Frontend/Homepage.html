@@ -17,10 +17,10 @@
         .content-body { max-width: 160rem; margin: 0 auto; width: 100%; }
 
         /* Dashboard Cards */
-        .stat-card { background: var(--bs-card-bg); border-radius: 0.75rem; padding: 1.25rem; box-shadow: 0 4px 15px rgba(0,0,0,0.03); display: flex; align-items: center; gap: 0.9375rem; transition: transform 0.2s; border-bottom: 4px solid #ddd; }
+        .stat-card { background: var(--bs-card-bg); border-radius: 0.75rem; padding: 1.25rem; box-shadow: 0 4px 15px rgba(0,0,0,0.03); display: flex; align-items: center; gap: 0.9375rem; transition: transform 0.2s; border: 1px solid #ddd; }
         .stat-card:hover { transform: translateY(-5px); }
         .stat-icon { width: 3.75rem; height: 3.75rem; border-radius: 0.75rem; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: white; }
-        .stat-info h3 { margin: 0; font-weight: 700; font-size: 1.5rem; }
+        .stat-info .stat-value { margin: 0; font-weight: 700; font-size: 1.5rem; }
         .stat-info p { margin: 0; color: var(--bs-secondary-color); font-size: 0.875rem; font-weight: 600; }
 
         .urgent-case-card { background: var(--bs-card-bg); border-radius: 0.75rem; padding: 1.25rem; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border-left: 5px solid #e74c3c; display: flex; gap: 0.9375rem; align-items: center; }
@@ -64,7 +64,7 @@
                      <i class="fa-solid fa-bars"></i>
                   </button>
                   <div class="vr mx-1 d-none d-md-block"></div>
-                  <h5 class="m-0 d-none d-md-block text-body-secondary fw-normal">ภาพรวมระบบ</h5>
+                  <span class="header-subtitle m-0 d-none d-md-block fs-5 fw-normal">ภาพรวมระบบ</span>
                </div>
 
                <div class="header__content-end">
@@ -206,7 +206,7 @@
                               <div class="stat-icon bg-primary"><i class="fa-solid fa-users"></i></div>
                               <div class="stat-info">
                                   <p>บุคคลสูญหายทั้งหมด (คน)</p>
-                                  <h3 id="stat-total" class="stat-value"></h3>
+                                  <div id="stat-total" class="h3 stat-value"></div>
                               </div>
                           </div>
                       </div>
@@ -215,7 +215,7 @@
                               <div class="stat-icon bg-danger"><i class="fa-solid fa-search"></i></div>
                               <div class="stat-info">
                                   <p>กำลังติดตามค้นหา (คน)</p>
-                                  <h3 id="stat-active" class="stat-value"></h3>
+                                  <div id="stat-active" class="h3 stat-value"></div>
                               </div>
                           </div>
                       </div>
@@ -224,7 +224,7 @@
                               <div class="stat-icon bg-success"><i class="fa-solid fa-hand-holding-heart"></i></div>
                               <div class="stat-info">
                                   <p>พบแล้ว / ปิดเคส (คน)</p>
-                                  <h3 id="stat-resolved" class="stat-value"></h3>
+                                  <div id="stat-resolved" class="h3 stat-value"></div>
                               </div>
                           </div>
                       </div>
@@ -233,14 +233,14 @@
                               <div class="stat-icon bg-warning text-dark"><i class="fa-solid fa-bullhorn"></i></div>
                               <div class="stat-info">
                                   <p>เบาะแสรอตรวจสอบ (รายการ)</p>
-                                  <h3 id="stat-pending" class="stat-value"></h3>
+                                  <div id="stat-pending" class="h3 stat-value"></div>
                               </div>
                           </div>
                       </div>
                   </div>
 
                   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                      <h5 class="fw-bold m-0"><i class="fa-solid fa-triangle-exclamation text-danger me-2"></i> เคสเร่งด่วนที่กำลังดำเนินการ</h5>
+                      <h2 class="h5 fw-bold m-0"><i class="fa-solid fa-triangle-exclamation text-danger me-2"></i> เคสเร่งด่วนที่กำลังดำเนินการ</h2>
                       <a href="track.html?status=active&amp;priority=high" class="btn btn-sm btn-outline-primary fw-bold">ดูเคสทั้งหมด <i class="fa-solid fa-arrow-right ms-1"></i></a>
                   </div>
                   <div class="row g-4" id="urgent-cases-container"></div>
