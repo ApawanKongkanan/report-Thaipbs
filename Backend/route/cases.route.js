@@ -36,6 +36,14 @@ const PRIORITY_FILTERS = { high: ['เร่งด่วนมาก', 'high'], 
 // ------------------------------------------
 
 // ตรวจความยาวตามขนาดคอลัมน์ ถ้ายาวเกินให้ตอบ 400 (ไม่ปล่อยให้ SQL Server ตัดข้อมูลหรือ error)
+// เบอร์โทรสถานีตำรวจ: รับเฉพาะตัวเลข ขีด และช่องว่าง (ยาวไม่เกิน 50)
+// "191" คือเบอร์กลางที่หน้าเว็บใช้แทนเมื่อไม่รู้เบอร์สถานี จึงไม่เก็บ
+function stationPhone(value) {
+  const phone = typeof value === 'string' ? value.trim() : '';
+  if (!phone || phone === '191' || phone.length > 50 || !/^[0-9\- ]+$/.test(phone)) return null;
+  return phone;
+}
+
 function limited(value, max, label) {
   const s = v.text(value);
   if (s !== null && s.length > max) {
@@ -132,6 +140,8 @@ function parseCaseForm(body) {
     station: {
       name: limited(body.police_station, 150, 'สถานีตำรวจ') || 'ไม่ระบุ สน/สภ',
       province: limited(body.police_province, 100, 'จังหวัดของสถานีตำรวจ') || 'ไม่ระบุ',
+      // เบอร์สถานีจากรายชื่อสถานีในหน้าเว็บ (ไม่บังคับ) เก็บเฉพาะตัวเลข ขีด และช่องว่าง
+      phone: stationPhone(body.police_station_phone),
     },
     report: {
       number: limited(body.policereport_number, 100, 'เลขที่ใบแจ้งความ'),
@@ -255,6 +265,7 @@ router.post(
         const station = await tx.request()
           .input('name', sql.NVarChar(255), form.station.name)
           .input('province', sql.NVarChar(100), form.station.province)
+          .input('phone', sql.NVarChar(50), form.station.phone)
           .query(`
             DECLARE @id INT;
             SELECT TOP (1) @id = policestation_id
@@ -262,10 +273,14 @@ router.post(
             WHERE policestation_name = @name AND policestation_province = @province;
             IF @id IS NULL
             BEGIN
-              INSERT INTO dbo.PoliceStation (policestation_name, policestation_province)
-              VALUES (@name, @province);
+              INSERT INTO dbo.PoliceStation (policestation_name, policestation_province, policestation_phone)
+              VALUES (@name, @province, @phone);
               SET @id = CAST(SCOPE_IDENTITY() AS INT);
             END
+            ELSE IF @phone IS NOT NULL
+              -- สถานีที่มีอยู่แล้วแต่ยังไม่มีเบอร์ ให้เติมเบอร์ (ไม่ทับเบอร์เดิม)
+              UPDATE dbo.PoliceStation SET policestation_phone = @phone
+              WHERE policestation_id = @id AND policestation_phone IS NULL;
             SELECT @id AS policestation_id;
           `);
         const stationId = station.recordset[0].policestation_id;

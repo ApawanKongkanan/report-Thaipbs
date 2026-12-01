@@ -39,6 +39,18 @@
         }
         .cases-scroll { max-height: 34.375rem; overflow-y: auto; }
         @media (max-width: 767.98px) { .cases-scroll { max-height: none; } }
+        /* ---- ความอ่านง่าย (WCAG AA) ---- */
+        /* nifty.min.css ฝังสี #727e8c !important ไว้ (contrast 4.1:1) — ใช้สีรองที่เข้มกว่าจาก overrides.css แทน */
+        .content .text-body-secondary, .content .text-muted { color: var(--bs-secondary-color) !important; }
+        .header-subtitle { color: rgba(255, 255, 255, 0.88); }
+        #dashboardTabs .nav-link:not(.active) { color: #495057; }
+        #dashboardTabs .nav-link:not(.active):hover { color: var(--bs-primary); }
+        .dropdown-menu .dropdown-item:hover, .dropdown-menu .dropdown-item:focus { color: var(--bs-primary); }
+        #exportBtn { --bs-btn-color: #3d7a03; --bs-btn-border-color: #3d7a03; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #3d7a03; --bs-btn-hover-border-color: #3d7a03; --bs-btn-active-color: #fff; --bs-btn-active-bg: #346803; --bs-btn-active-border-color: #346803; }
+        #root .header__brand { padding-block: 0.5rem; }
+        /* bootstrap.min.css ใส่เงาเรืองแสงสีน้ำเงินตอนกดปุ่มหลัก — ใช้เงาสีกลางแทน */
+        .btn-primary:active { box-shadow: 0 0.125rem 0.375rem rgba(26, 29, 33, 0.25) !important; }
+        #root.mn--max .header__brand { padding-inline-end: 0.75rem; }
         .chart-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1rem; color: var(--bs-secondary-color); font-weight: 600; background: color-mix(in srgb, var(--bs-card-bg) 85%, transparent); z-index: 3; }
     </style>
 </head>
@@ -65,7 +77,7 @@
                      <i class="fa-solid fa-bars"></i>
                   </button>
                   <div class="vr mx-1 d-none d-md-block"></div>
-                  <h5 class="m-0 d-none d-md-block text-body-secondary fw-normal">สถิติและข้อมูลบุคคลสูญหาย</h5>
+                  <span class="header-subtitle m-0 d-none d-md-block fs-5 fw-normal">สถิติและข้อมูลบุคคลสูญหาย</span>
                </div>
 
                <div class="header__content-end">
@@ -231,21 +243,21 @@
                      <div class="col-6 col-md-4 col-xl"><div class="kpi-box border-start border-4 border-success"><div class="kpi-title">พบแล้ว / ปิดเคส (คน)</div><div class="kpi-value text-success" id="kpi-resolved">–</div></div></div>
                      <div class="col-6 col-md-4 col-xl"><div class="kpi-box border-start border-4" style="border-color: #ec4899 !important;"><div class="kpi-title">เพศหญิง (คน)</div><div class="kpi-value" style="color: #ec4899;" id="kpi-female">–</div></div></div>
                      <div class="col-6 col-md-4 col-xl"><div class="kpi-box border-start border-4 border-info"><div class="kpi-title">เพศชาย (คน)</div><div class="kpi-value text-info" id="kpi-male">–</div></div></div>
-                     <div class="col-6 col-md-4 col-xl"><div class="kpi-box border-start border-4" style="border-color: #a855f7 !important;"><div class="kpi-title">LGBTQ+ (คน)</div><div class="kpi-value" style="color: #a855f7;" id="kpi-lgbtq">–</div></div></div>
+                     <div class="col-6 col-md-4 col-xl"><div class="kpi-box border-start border-4" style="border-color: #0f766e !important;"><div class="kpi-title">LGBTQ+ (คน)</div><div class="kpi-value" style="color: #0f766e;" id="kpi-lgbtq">–</div></div></div>
                      <div class="col-6 col-md-4 col-xl"><div class="kpi-box border-start border-4 border-warning"><div class="kpi-title">อายุเฉลี่ยของบุคคลสูญหาย (ปี)</div><div class="kpi-value text-warning" id="kpi-avgage">–</div></div></div>
                   </div>
 
                   <div class="row g-4">
                      <div class="col-lg-8">
                         <div class="card h-100">
-                           <div class="card-header border-0"><h3 class="h4 m-0" id="trendTitle">แนวโน้มจำนวนบุคคลสูญหายและผู้ที่พบแล้วรายปี</h3></div>
+                           <div class="card-header border-0"><h2 class="h4 m-0" id="trendTitle">แนวโน้มจำนวนบุคคลสูญหายและผู้ที่พบแล้วรายปี</h2></div>
                            <div class="card-body chart-container-lg"><canvas id="trendChart"></canvas></div>
                         </div>
                      </div>
 
                      <div class="col-lg-4">
                         <div class="card h-100">
-                           <div class="card-header border-0"><h3 class="h4 m-0">ความสัมพันธ์ของผู้แจ้งกับผู้สูญหาย</h3></div>
+                           <div class="card-header border-0"><h2 class="h4 m-0">ความสัมพันธ์ของผู้แจ้งกับผู้สูญหาย</h2></div>
                            <div class="card-body">
                               <div class="chart-container-lg" style="height: 15.625rem;"><canvas id="reporterChart"></canvas></div>
                               <div class="mt-4 row text-center" id="relationTop"></div>
@@ -255,14 +267,14 @@
 
                      <div class="col-lg-7">
                         <div class="card h-100">
-                           <div class="card-header border-0"><h3 class="h4 m-0">สาเหตุการสูญหายสูงสุด</h3></div>
+                           <div class="card-header border-0"><h2 class="h4 m-0">สาเหตุการสูญหายสูงสุด</h2></div>
                            <div class="card-body" style="position: relative; height: 21.25rem;"><canvas id="reasonChart"></canvas></div>
                         </div>
                      </div>
 
                      <div class="col-lg-5">
                         <div class="card h-100">
-                           <div class="card-header border-0"><h3 class="h4 m-0">กลุ่มอายุของบุคคลสูญหาย</h3></div>
+                           <div class="card-header border-0"><h2 class="h4 m-0">กลุ่มอายุของบุคคลสูญหาย</h2></div>
                            <div class="card-body chart-container-md"><canvas id="ageChart"></canvas></div>
                         </div>
                      </div>
@@ -273,7 +285,7 @@
                   <div class="row g-4">
                      <div class="col-lg-4">
                         <div class="card h-100">
-                           <div class="card-header border-0"><h3 class="h4 m-0">10 อันดับจังหวัดที่มีบุคคลสูญหายสูงสุด</h3></div>
+                           <div class="card-header border-0"><h2 class="h4 m-0">10 อันดับจังหวัดที่มีบุคคลสูญหายสูงสุด</h2></div>
                            <div class="card-body" style="height: 34.375rem; position: relative;"><canvas id="provinceChart"></canvas></div>
                         </div>
                      </div>
@@ -289,7 +301,7 @@
                   <div class="card">
                      <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-                           <h3 class="h4 m-0">ตารางข้อมูลรายเคสทั้งหมด</h3>
+                           <h2 class="h4 m-0">ตารางข้อมูลรายเคสทั้งหมด</h2>
                            <div class="d-flex gap-2 w-100 w-md-auto">
                               <input type="search" class="form-control form-control-sm" id="tableSearchInput" placeholder="ค้นหา รหัส, ชื่อ, จังหวัด, สาเหตุ...">
                               <button type="button" class="btn btn-outline-success btn-sm text-nowrap" id="exportBtn"><i class="fa-solid fa-file-csv"></i> ส่งออก CSV</button>
@@ -325,7 +337,7 @@
             <div class="modal-dialog modal-dialog-centered modal-lg">
                <div class="modal-content">
                   <div class="modal-header">
-                     <h5 class="modal-title fw-bold" id="caseDetailModalLabel"><i class="fa-solid fa-folder-open me-2"></i>รายละเอียดเคสหมายเลข <span id="modalCaseId"></span></h5>
+                     <h2 class="modal-title h5 fw-bold" id="caseDetailModalLabel"><i class="fa-solid fa-folder-open me-2"></i>รายละเอียดเคสหมายเลข <span id="modalCaseId"></span></h2>
                      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
                   </div>
                   <div class="modal-body" id="modalCaseBody"></div>
@@ -355,7 +367,7 @@
         // ======================================================================
         // แดชบอร์ด: ข้อมูลทั้งหมดมาจาก GET /api/cases และ GET /api/stats (ไม่มีข้อมูลตัวอย่างในหน้า)
         // ======================================================================
-        const colors = { primary: '#24447f', success: '#57a805', danger: '#e45240', warning: '#fa9f1b', info: '#0db7f0', muted: '#b6bbc2', pink: '#ec4899', purple: '#a855f7' };
+        const colors = { primary: '#24447f', success: '#57a805', danger: '#e45240', warning: '#fa9f1b', info: '#0db7f0', muted: '#b6bbc2', pink: '#ec4899', teal: '#0f766e' };
         // ขนาดในกราฟ/แผนที่ปรับตามขนาดตัวอักษรของหน้า (ซึ่งขยายตามความกว้างจอ — ดู overrides.css)
         const rootPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
         const scalePx = (px) => Math.round(px * rootPx() / 16);
@@ -537,7 +549,7 @@
             }, top.length === 0);
             const textCls = ['text-danger', 'text-primary', 'text-warning'];
             document.getElementById('relationTop').innerHTML = top.slice(0, 3).map((e, i) =>
-                `<div class="col-4"><h5 class="fw-bold ${textCls[i]} m-0">${fmt(e[1])}</h5><small class="text-body-secondary">${esc(e[0])}</small></div>`).join('');
+                `<div class="col-4"><div class="h5 fw-bold ${textCls[i]} m-0">${fmt(e[1])}</div><small class="text-body-secondary">${esc(e[0])}</small></div>`).join('');
         }
 
         function renderReasons(list) {
@@ -613,8 +625,10 @@
                 return;
             }
             map = L.map('map').setView([13.0, 101.0], 5);
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-                attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+            // CARTO basemaps ต้องใช้ API key แล้ว (ขึ้นภาพ "API KEY REQUIRED") — เปลี่ยนเป็น Esri Light Gray ที่ไม่ต้องใช้ key
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+                maxZoom: 16,
             }).addTo(map);
             mapLayer = L.layerGroup().addTo(map);
             renderMap(filteredCases);
