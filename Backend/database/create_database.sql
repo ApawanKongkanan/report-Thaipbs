@@ -14,6 +14,7 @@ USE Missingperson;
 GO
 
 -- 0. ลบตารางเดิม (ถ้ามี) เพื่อให้รันซ้ำได้ — ลบจากตารางลูกไปหาตารางแม่
+DROP TABLE IF EXISTS Found_Log;
 DROP TABLE IF EXISTS Missingperson_Character_Log;
 DROP TABLE IF EXISTS Last_Seen_Log;
 DROP TABLE IF EXISTS PoliceReport;
@@ -163,6 +164,20 @@ CREATE TABLE Missingperson_Character_Log (
     character_height_cm INT,                            -- ส่วนสูง (ซม.)
     CONSTRAINT FK_Character_StatusLog_Log FOREIGN KEY (log_id) REFERENCES StatusLog(log_id)
 );
+
+CREATE TABLE Found_Log (                                -- ข้อมูลการพบตัว (ผูกกับ StatusLog ของสถานะ "พบเจอ - ...")
+    log_id INT PRIMARY KEY,
+    found_date DATE NOT NULL,                           -- วันที่พบตัว
+    found_time TIME(0),                                 -- เวลาที่พบ
+    found_place NVARCHAR(255),                          -- สถานที่ / จุดสังเกต
+    found_subdistrict NVARCHAR(100),                    -- ตำบล/แขวง
+    found_district NVARCHAR(100),                       -- อำเภอ/เขต
+    found_province NVARCHAR(100) NOT NULL,              -- จังหวัด
+    found_condition NVARCHAR(100),                      -- สภาพเมื่อพบ เช่น ปลอดภัย / บาดเจ็บ / เสียชีวิต
+    found_by NVARCHAR(100),                             -- ผู้พบ เช่น ญาติ / ตำรวจ / มูลนิธิ / ประชาชน / กลับมาเอง
+    found_detail NVARCHAR(MAX),                         -- รายละเอียดเพิ่มเติม / ส่งตัวให้ใคร / สาเหตุการเสียชีวิต
+    CONSTRAINT FK_Found_StatusLog FOREIGN KEY (log_id) REFERENCES StatusLog(log_id)
+);
 GO
 
 -- 5. Indexes
@@ -179,6 +194,7 @@ CREATE INDEX IX_Clue_Case                 ON Clue(case_id);
 CREATE INDEX IX_Clue_Status               ON Clue(clue_status);
 CREATE INDEX IX_PoliceReport_Case         ON PoliceReport(case_id);
 CREATE INDEX IX_MissingPerson_Name        ON MissingPerson(missingperson_name);
+CREATE INDEX IX_Found_Province            ON Found_Log(found_province);
 GO
 
 -- 6. บัญชีเจ้าหน้าที่คนแรก: สร้างด้วยสคริปต์ (รหัสผ่านถูก hash ด้วย bcrypt)

@@ -14,6 +14,7 @@ Node.js + Express 5 + SQL Server (mssql)
 4. เปิดเซิร์ฟเวอร์ `npm run dev` (หรือ `npm start`) แล้วเข้า http://localhost:5000
 
 ฐานข้อมูลเดิมที่ไม่อยากล้าง: รัน `database/migrate_clue_review.sql` เพื่อเพิ่มคอลัมน์ของตาราง Clue
+และ `node scripts/migrate-found-log.js` เพื่อเพิ่มตาราง Found_Log (ข้อมูลการพบตัว) — รันซ้ำได้ ไม่สร้างซ้ำ
 
 ## ทดสอบ
 
@@ -68,7 +69,7 @@ Authorization: Bearer <token>
 | GET | /api/cases/:id | login | `{ case, status_logs, police_reports }` — ญาติที่ไม่ใช่ผู้แจ้งเห็นเลขบัตรแบบปิดบัง |
 | GET | /api/cases/:id/status-logs | login | |
 | POST | /api/cases | admin | multipart: `missing_image`, `police_document` → 201 / ชื่อซ้ำกับเคสที่ยังเปิด 409 (`force_create=true` เพื่อยืนยัน) |
-| POST | /api/cases/:id/{action} | admin | 6 เส้น: `start-review`, `start-search`, `found-safe`, `found-dead`, `close`, `resume-search` — ข้ามขั้นตอบ 409 |
+| POST | /api/cases/:id/{action} | admin | 6 เส้น: `start-review`, `start-search`, `found-safe`, `found-dead`, `close`, `resume-search` — ข้ามขั้นตอบ 409 · `found-*` ต้องส่ง `found_date` (ไม่ก่อนวันที่หาย ไม่เกินวันนี้), `found_province` และส่ง `found_time, found_place, found_subdistrict, found_district, found_condition, found_by` ได้ บันทึกลง Found_Log |
 | POST | /api/ocr | admin (10 ครั้ง/นาที) | multipart: `police_doc_ocr` |
 | POST | /api/clues | admin, relative | multipart: `clue_image` → 201 `{ clue_id, case_id, clue_status }` |
 | GET | /api/cases/:id/clues | login | `{ clues }` — ญาติไม่เห็นชื่อ/เบอร์/ช่องทางของผู้แจ้งเบาะแส |
@@ -76,5 +77,6 @@ Authorization: Bearer <token>
 | GET | /api/clues, /api/clues/:id | admin | `?status=` กรองตามสถานะเบาะแสได้ |
 
 ลำดับสถานะ: รับแจ้งเหตุ → กำลังตรวจสอบข้อมูล → กำลังค้นหา → พบเจอ (ปลอดภัย/เสียชีวิต) → ปิดเคส → กลับมาค้นหาอีกครั้ง → กำลังค้นหา
+(บันทึก "พบเจอ" ได้จากทุกสถานะที่ยังติดตามอยู่ เพราะบางเคสพบตัวก่อนเริ่มค้นหา)
 
 รูปแบบ error: `{ "success": false, "message": "..." }` พร้อม status 400 / 401 / 403 / 404 / 409 / 413 / 429 / 500 / 503

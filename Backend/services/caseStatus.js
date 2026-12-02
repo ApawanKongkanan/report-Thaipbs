@@ -29,13 +29,14 @@ const CLOSED_STATUSES = [
 
 // สถานะปัจจุบัน → สถานะถัดไปที่อนุญาต
 const ALLOWED_TRANSITIONS = Object.freeze({
-  [CASE_STATUSES.RECEIVED]: [CASE_STATUSES.REVIEWING],
-  [CASE_STATUSES.REVIEWING]: [CASE_STATUSES.SEARCHING],
+  // บันทึก "พบเจอ" ได้จากทุกสถานะที่ยังติดตามอยู่ (บางเคสพบตัวก่อนเริ่มค้นหา)
+  [CASE_STATUSES.RECEIVED]: [CASE_STATUSES.REVIEWING, CASE_STATUSES.FOUND_SAFE, CASE_STATUSES.FOUND_DEAD],
+  [CASE_STATUSES.REVIEWING]: [CASE_STATUSES.SEARCHING, CASE_STATUSES.FOUND_SAFE, CASE_STATUSES.FOUND_DEAD],
   [CASE_STATUSES.SEARCHING]: [CASE_STATUSES.FOUND_SAFE, CASE_STATUSES.FOUND_DEAD],
   [CASE_STATUSES.FOUND_SAFE]: [CASE_STATUSES.CLOSED],
   [CASE_STATUSES.FOUND_DEAD]: [CASE_STATUSES.CLOSED],
   [CASE_STATUSES.CLOSED]: [CASE_STATUSES.RESUMED],
-  [CASE_STATUSES.RESUMED]: [CASE_STATUSES.SEARCHING],
+  [CASE_STATUSES.RESUMED]: [CASE_STATUSES.SEARCHING, CASE_STATUSES.FOUND_SAFE, CASE_STATUSES.FOUND_DEAD],
 });
 
 // ปุ่มในหน้าเว็บ (POST /api/cases/:id/<action>) → สถานะใหม่ + ข้อความเริ่มต้น
@@ -54,11 +55,14 @@ const STATUS_ACTIONS = Object.freeze({
     status: CASE_STATUSES.FOUND_SAFE,
     description: 'พบตัวบุคคลแล้วและปลอดภัย',
     message: 'อัปเดตสถานะพบเจอ - ปลอดภัยแล้ว',
+    found: true,
   },
   'found-dead': {
     status: CASE_STATUSES.FOUND_DEAD,
     description: 'พบตัวบุคคลแล้วและเสียชีวิต',
     message: 'อัปเดตสถานะพบเจอ - เสียชีวิตแล้ว',
+    found: true,
+    dead: true,
   },
   close: {
     status: CASE_STATUSES.CLOSED,

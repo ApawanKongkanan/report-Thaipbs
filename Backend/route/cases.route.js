@@ -6,6 +6,7 @@
 //   GET  /api/cases/:id/status-logs    ประวัติสถานะ                    (admin ทุกเคส / relative เฉพาะเคสที่ตัวเองแจ้ง)
 //   POST /api/cases/:id/<action>       เปลี่ยนสถานะ                     (admin)
 //        action = start-review | start-search | found-safe | found-dead | close | resume-search
+//        found-safe / found-dead ต้องส่งข้อมูลการพบตัวมาด้วย (found_date, found_province, ...)
 //   GET  /api/stats                    ตัวเลขสรุปหน้าแรก               (admin ทั้งระบบ / relative เฉพาะเคสของตัวเอง)
 // ==========================================
 const express = require('express');
@@ -25,6 +26,7 @@ const {
 const { CLUE_STATUSES } = require('../services/clueStatus');
 const v = require('../utils/validators');
 const { isRelative, assertCaseAccess } = require('../services/caseAccess');
+const found = require('../services/foundLog');
 
 const router = express.Router();
 
@@ -435,6 +437,11 @@ router.get('/cases', requireAuth, async (req, res) => {
     where.push('ls.Last_Seen_province = @province');
   }
 
+  // ข้อมูลการพบตัวล่าสุด (เฉพาะเคสที่พบ/ปิดแล้ว) — ฐานข้อมูลที่ยังไม่ได้รัน migration จะข้ามส่วนนี้
+  const withFound = await found.hasFoundLogTable(pool);
+  const foundSelect = withFound ? `,\n      ${found.FOUND_SELECT_SQL}` : '';
+  const foundApply = withFound ? found.foundApplySql(bindList(request, 'fc', CLOSED_STATUSES)) : '';
+
   const result = await request.query(`
     SELECT
       c.case_id, c.case_priority, c.case_latest_status, c.case_missing_reason,
@@ -444,7 +451,7 @@ router.get('/cases', requireAuth, async (req, res) => {
       ls.Last_Seen_place, ls.Last_Seen_subdistrict, ls.Last_Seen_district,
       ls.Last_Seen_province, ls.Last_Seen_date,
       ch.character_image_url,
-      ps.policestation_name
+      ps.policestation_name${foundSelect}
     FROM dbo.MissingCase c
     JOIN dbo.MissingPerson m ON m.missingperson_id = c.missingperson_id
     OUTER APPLY (
@@ -460,7 +467,7 @@ router.get('/cases', requireAuth, async (req, res) => {
       JOIN dbo.StatusLog sl ON sl.log_id = x.log_id
       WHERE sl.case_id = c.case_id
       ORDER BY x.log_id
-    ) ch
+    ) ch${foundApply}
     LEFT JOIN dbo.PoliceStation ps ON ps.policestation_id = c.police_station_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY c.case_received_date DESC, c.case_id DESC;
@@ -476,9 +483,12 @@ router.get('/cases', requireAuth, async (req, res) => {
 router.get('/cases/:id', requireAuth, async (req, res) => {
   const caseId = parseCaseId(req.params.id);
   const pool = await getPool();
+  const detailRequest = pool.request().input('case_id', sql.Int, caseId);
+  const withFound = await found.hasFoundLogTable(pool);
+  const foundSelect = withFound ? `,\n        ${found.FOUND_SELECT_SQL}` : '';
+  const foundApply = withFound ? found.foundApplySql(bindList(detailRequest, 'fc', CLOSED_STATUSES)) : '';
 
-  const caseResult = await pool.request()
-    .input('case_id', sql.Int, caseId)
+  const caseResult = await detailRequest
     .query(`
       SELECT
         c.case_id, c.case_priority, c.case_latest_status, c.case_missing_reason,
@@ -489,7 +499,11 @@ router.get('/cases/:id', requireAuth, async (req, res) => {
         ls.Last_Seen_province, ls.Last_Seen_date, ls.Last_Seen_time,
         ch.character_image_url, ch.character_skin_color, ch.character_body_shape,
         ch.character_hair_style, ch.character_hair_color, ch.character_height_cm,
-        ps.policestation_name, ps.policestation_province, ps.policestation_phone
+        ps.policestation_name, ps.policestation_province, ps.policestation_phone,
+        -- ผู้แจ้ง (เฉพาะหน้ารายละเอียด ไม่ส่งในรายการเคส) — ไม่ส่งชื่อบัญชีและรหัสผ่าน
+        p.people_title AS reporter_title, p.people_name AS reporter_name,
+        p.people_phone AS reporter_phone, p.people_identity AS reporter_identity,
+        CAST(CASE WHEN p.people_account IS NULL THEN 0 ELSE 1 END AS BIT) AS reporter_registered${foundSelect}
       FROM dbo.MissingCase c
       JOIN dbo.MissingPerson m ON m.missingperson_id = c.missingperson_id
       OUTER APPLY (
@@ -505,8 +519,9 @@ router.get('/cases/:id', requireAuth, async (req, res) => {
         JOIN dbo.StatusLog sl ON sl.log_id = x.log_id
         WHERE sl.case_id = c.case_id
         ORDER BY x.log_id
-      ) ch
+      ) ch${foundApply}
       LEFT JOIN dbo.PoliceStation ps ON ps.policestation_id = c.police_station_id
+      LEFT JOIN dbo.People p ON p.people_id = c.people_id
       WHERE c.case_id = @case_id;
     `);
 
@@ -586,17 +601,42 @@ router.post('/cases/:id/:action', requireAuth, requireRole(ROLES.ADMIN), async (
   if (!action) throw new HttpError(404, `ไม่รู้จักคำสั่ง "${req.params.action}"`);
 
   const caseId = parseCaseId(req.params.id);
-  const description =
-    limited(req.body && req.body.description, 2000, 'รายละเอียด') || action.description;
+  const note = limited(req.body && req.body.description, 2000, 'รายละเอียด');
 
-  const result = await withTransaction((tx) =>
-    changeCaseStatus(tx, {
+  // พบเจอ: ต้องมีข้อมูลการพบตัว (วันที่ จังหวัด ฯลฯ) บันทึกลง Found_Log ใน transaction เดียวกัน
+  let foundForm = null;
+  if (action.found) {
+    const pool = await getPool();
+    if (!(await found.hasFoundLogTable(pool))) {
+      throw new HttpError(503, 'ฐานข้อมูลยังไม่มีตาราง Found_Log กรุณารัน: cd Backend && node scripts/migrate-found-log.js');
+    }
+    const ls = await pool.request()
+      .input('case_id', sql.Int, caseId)
+      .query(`
+        SELECT TOP (1) CONVERT(VARCHAR(10), l.Last_Seen_date, 23) AS last_seen_date
+        FROM dbo.Last_Seen_Log l
+        JOIN dbo.StatusLog sl ON sl.log_id = l.log_id
+        WHERE sl.case_id = @case_id
+        ORDER BY l.log_id;
+      `);
+    const lastSeenDate = ls.recordset[0] ? ls.recordset[0].last_seen_date : null;
+    foundForm = found.parseFoundForm(req.body, { dead: Boolean(action.dead), lastSeenDate });
+  }
+
+  const description = foundForm
+    ? [found.describeFound(foundForm, Boolean(action.dead)), note].filter(Boolean).join('\n')
+    : note || action.description;
+
+  const result = await withTransaction(async (tx) => {
+    const changed = await changeCaseStatus(tx, {
       caseId,
       newStatus: action.status,
       loggedBy: req.user.name,
       description,
-    })
-  );
+    });
+    if (foundForm) await found.insertFoundLog(tx, changed.log_id, foundForm);
+    return changed;
+  });
 
   res.json({ success: true, message: action.message, case_id: caseId, ...result });
 });

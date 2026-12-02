@@ -169,6 +169,60 @@ async function call(method, url, { token, json, form } = {}) {
   check('invalid transition → 409 with allowed list', r.status === 409 && Array.isArray(r.data.allowed_next_statuses), r.data);
   check('unknown action → 404', (await call('POST', '/cases/1/explode', { token: admin, json: {} })).status === 404);
 
+  console.log('found outcome (Found_Log)');
+  const foundLog = require(path.join(BACKEND, 'services/foundLog.js'));
+  let hasTable = false;
+  current = 'กำลังตรวจสอบข้อมูล';
+  handler = (q, p) => {
+    if (/OBJECT_ID\('dbo.Found_Log'/.test(q)) return { recordset: [{ id: hasTable ? 99 : null }] };
+    if (/last_seen_date/.test(q)) return { recordset: [{ last_seen_date: '2026-11-01' }] };
+    if (/UPDLOCK/.test(q)) return { recordset: [{ case_latest_status: current }] };
+    if (/UPDATE dbo.MissingCase/.test(q)) { current = p.new_status; return { rowsAffected: [1] }; }
+    if (/INSERT INTO dbo.StatusLog/.test(q)) return { recordset: [{ log_id: 51 }] };
+    return { recordset: [] };
+  };
+  const foundBody = { found_date: '2026-11-20', found_time: '14:30', found_place: 'ตลาดนัด', found_district: 'เมืองเชียงใหม่', found_province: 'เชียงใหม่', found_condition: 'บาดเจ็บเล็กน้อย', found_by: 'เจ้าหน้าที่ตำรวจ' };
+  foundLog.resetFoundLogTableCache();
+  r = await call('POST', '/cases/1/found-safe', { token: admin, json: foundBody });
+  check('found without Found_Log table → 503 with migration hint', r.status === 503 && /migrate-found-log/.test(r.data.message), r.data);
+  hasTable = true; foundLog.resetFoundLogTableCache();
+  r = await call('POST', '/cases/1/found-safe', { token: admin, json: { ...foundBody, found_province: '' } });
+  check('found without province → 400', r.status === 400 && /จังหวัด/.test(r.data.message), r.data);
+  r = await call('POST', '/cases/1/found-safe', { token: admin, json: { ...foundBody, found_date: '2026-10-01' } });
+  check('found before last-seen date → 400', r.status === 400 && /ก่อนวันที่หาย/.test(r.data.message), r.data);
+  r = await call('POST', '/cases/1/found-safe', { token: admin, json: { ...foundBody, found_date: '2999-01-01' } });
+  check('found in the future → 400', r.status === 400, r.data);
+  r = await call('POST', '/cases/1/found-safe', { token: admin, json: { ...foundBody, found_condition: 'เสียชีวิต' } });
+  check('found-safe with dead condition → 400', r.status === 400, r.data);
+  check('rejected found leaves status unchanged', current === 'กำลังตรวจสอบข้อมูล', current);
+  log.length = 0;
+  r = await call('POST', '/cases/1/found-safe', { token: admin, json: { ...foundBody, description: 'ส่งตัวให้ครอบครัวแล้ว' } });
+  check('found-safe from reviewing → 200', r.status === 200 && r.data.current_status === 'พบเจอ - ปลอดภัย', r.data);
+  const fIns = log.find((x) => /INSERT INTO dbo.Found_Log/.test(x.q));
+  check('Found_Log row uses the new StatusLog id', fIns && fIns.params.log_id === 51 && fIns.params.found_province === 'เชียงใหม่' && fIns.params.found_time === '14:30:00', fIns && fIns.params);
+  const sIns = log.find((x) => /INSERT INTO dbo.StatusLog/.test(x.q));
+  check('timeline text has BE date, place and note', /20 พ.ย. 2569/.test(sIns.params.description) && /จ.เชียงใหม่/.test(sIns.params.description) && /ส่งตัวให้ครอบครัว/.test(sIns.params.description), sIns.params.description);
+  current = 'รับแจ้งเหตุ'; log.length = 0;
+  r = await call('POST', '/cases/1/found-dead', { token: admin, json: { ...foundBody, found_condition: 'ปลอดภัย ไม่บาดเจ็บ' } });
+  const dIns = log.find((x) => /INSERT INTO dbo.Found_Log/.test(x.q));
+  check('found-dead from received → 200, condition forced to เสียชีวิต', r.status === 200 && dIns && dIns.params.found_condition === 'เสียชีวิต', dIns && dIns.params);
+  log.length = 0;
+  handler = (q) => /OBJECT_ID/.test(q) ? { recordset: [{ id: 99 }] } : { recordset: [] };
+  await call('GET', '/cases', { token: admin });
+  const listQ = log.find((x) => /FROM dbo.MissingCase c/.test(x.q));
+  check('case list joins latest Found_Log only for closed statuses', /Found_Log/.test(listQ.q) && /fd.found_province/.test(listQ.q) && listQ.params.fc0 === 'พบเจอ - ปลอดภัย', listQ.q.slice(0, 80));
+  check('case list never selects reporter personal data', !/people_phone|people_identity|people_account/.test(listQ.q));
+  handler = (q) => {
+    if (/OBJECT_ID/.test(q)) return { recordset: [{ id: 99 }] };
+    if (/WHERE c.case_id = @case_id/.test(q)) return { recordset: [{ case_id: 5, people_id: 3, reporter_name: 'สมหญิง', reporter_phone: '0812345678', reporter_registered: true }] };
+    return { recordset: [] };
+  };
+  log.length = 0;
+  r = await call('GET', '/cases/5', { token: admin });
+  const detQ = log.find((x) => /WHERE c.case_id = @case_id/.test(x.q));
+  check('detail returns reporter fields', r.status === 200 && r.data.case.reporter_name === 'สมหญิง' && r.data.case.reporter_registered === true, r.data);
+  check('detail never selects account name or password hash', !/people_account AS|people_password_hash/.test(detQ.q) && !('people_id' in r.data.case));
+
   console.log('create case');
   const fd = () => {
     const f = new FormData();

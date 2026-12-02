@@ -278,6 +278,27 @@
                            <div class="card-body chart-container-md"><canvas id="ageChart"></canvas></div>
                         </div>
                      </div>
+
+                     <!-- ผลการติดตาม: จากข้อมูลการพบตัวที่เจ้าหน้าที่บันทึกในหน้ารายละเอียดเคส (Found_Log) -->
+                     <div class="col-lg-5">
+                        <div class="card h-100">
+                           <div class="card-header border-0"><h2 class="h4 m-0">ผลการติดตามของเคสที่พบแล้ว / ปิดเคส</h2></div>
+                           <div class="card-body">
+                              <div class="chart-container-md"><canvas id="outcomeChart"></canvas></div>
+                              <p class="small text-body-secondary mt-3 mb-0" id="outcomeNote"></p>
+                           </div>
+                        </div>
+                     </div>
+
+                     <div class="col-lg-7">
+                        <div class="card h-100">
+                           <div class="card-header border-0"><h2 class="h4 m-0">ผู้พบตัว และระยะเวลาจนพบตัว</h2></div>
+                           <div class="card-body">
+                              <div class="row g-3 mb-3 text-center" id="foundSummary"></div>
+                              <div style="position: relative; height: 15rem;"><canvas id="foundByChart"></canvas></div>
+                           </div>
+                        </div>
+                     </div>
                   </div>
                </div>
 
@@ -467,7 +488,7 @@
             if (!ov) { ov = document.createElement('div'); ov.className = 'chart-overlay'; parent.appendChild(ov); }
             ov.innerHTML = message;
         }
-        const CHART_IDS = ['trendChart', 'reporterChart', 'reasonChart', 'ageChart', 'provinceChart'];
+        const CHART_IDS = ['trendChart', 'reporterChart', 'reasonChart', 'ageChart', 'provinceChart', 'outcomeChart', 'foundByChart'];
         function overlayAll(message) { CHART_IDS.forEach(id => setOverlay(id, message)); }
 
         function drawChart(id, config, isEmpty) {
@@ -582,6 +603,64 @@
                 data: { labels: AGE_BRACKETS.map(b => b.label), datasets: [{ label: 'จำนวนบุคคล (คน)', data: counts, backgroundColor: AGE_BRACKETS.map(b => b.color) }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: scalePx(12), font: { size: scalePx(11) } } } } },
             }, counts.every(n => n === 0));
+        }
+
+        // ---------- ผลการติดตาม (ข้อมูลการพบตัว) ----------
+        const NO_FOUND_DATA = 'ไม่มีข้อมูลการพบตัว';
+        const isDead = c => c.case_latest_status === App.CASE_STATUS.FOUND_DEAD || c.found_condition === 'เสียชีวิต';
+        function outcomeOf(c) {
+            if (isDead(c)) return 'เสียชีวิต';
+            return App.textOr(c.found_condition, '') || NO_FOUND_DATA;
+        }
+        function daysToFound(c) {
+            const a = App.toDate(c.Last_Seen_date), b = App.toDate(c.found_date);
+            if (!a || !b) return null;
+            const d = Math.round((b - a) / 86400000);
+            return d >= 0 ? d : null;
+        }
+
+        function renderOutcomes(list) {
+            const resolved = list.filter(isResolved);
+            const OUTCOME_COLORS = { 'ปลอดภัย ไม่บาดเจ็บ': colors.success, 'บาดเจ็บเล็กน้อย': colors.warning,
+                'บาดเจ็บ/เจ็บป่วย ส่งโรงพยาบาล': colors.danger, 'ต้องได้รับการดูแลด้านสุขภาพจิต/สมองเสื่อม': colors.info,
+                'เสียชีวิต': '#3f3f46', [NO_FOUND_DATA]: colors.muted };
+            const entries = sortedEntries(countBy(resolved, outcomeOf));
+            drawChart('outcomeChart', {
+                type: 'doughnut',
+                data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => e[1]),
+                    backgroundColor: entries.map((e, i) => OUTCOME_COLORS[e[0]] || [colors.primary, colors.pink, colors.teal][i % 3]), borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%',
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: scalePx(12), font: { size: scalePx(11) } } } } },
+            }, entries.length === 0);
+            const noData = resolved.filter(c => outcomeOf(c) === NO_FOUND_DATA).length;
+            document.getElementById('outcomeNote').textContent = resolved.length
+                ? `รวม ${fmt(resolved.length)} คน${noData ? ` (${fmt(noData)} คนบันทึกสถานะไว้ก่อนมีแบบฟอร์มข้อมูลการพบตัว)` : ''}`
+                : '';
+        }
+
+        function renderFoundBy(list) {
+            const withData = list.filter(c => isResolved(c) && c.found_date);
+            const entries = sortedEntries(countBy(withData, c => App.textOr(c.found_by, 'ไม่ระบุ')));
+            drawChart('foundByChart', {
+                type: 'bar',
+                data: { labels: entries.map(e => e[0]), datasets: [{ label: 'จำนวนบุคคล (คน)', data: entries.map(e => e[1]), backgroundColor: colors.success }] },
+                options: {
+                    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { title: { display: true, text: 'จำนวนบุคคล (คน)' }, grid: { display: false }, beginAtZero: true, ticks: { precision: 0 } },
+                        y: { ticks: { autoSkip: false }, afterFit: (axis) => { axis.width = Math.max(axis.width, scalePx(130)); } },
+                    },
+                },
+            }, entries.length === 0);
+            const days = withData.map(daysToFound).filter(d => d !== null).sort((a, b) => a - b);
+            const median = days.length ? (days.length % 2 ? days[(days.length - 1) / 2] : (days[days.length / 2 - 1] + days[days.length / 2]) / 2) : null;
+            const topProv = sortedEntries(countBy(withData.filter(c => normProvince(c.found_province)), c => normProvince(c.found_province)))[0];
+            const box = (value, label, cls) => `<div class="col-4"><div class="h5 fw-bold m-0 ${cls}">${value}</div><small class="text-body-secondary">${esc(label)}</small></div>`;
+            document.getElementById('foundSummary').innerHTML =
+                box(fmt(withData.length), 'คนที่มีข้อมูลการพบตัว', 'text-success')
+                + box(median === null ? '–' : `${median.toLocaleString('th-TH', { maximumFractionDigits: 1 })} วัน`, 'ระยะเวลาจนพบตัว (ค่ากลาง)', 'text-primary')
+                + box(topProv ? esc(topProv[0]) : '–', topProv ? `จังหวัดที่พบมากที่สุด (${fmt(topProv[1])} คน)` : 'จังหวัดที่พบมากที่สุด', 'text-warning');
         }
 
         function provinceStats(list) {
@@ -715,6 +794,12 @@
                     ${field('สถานที่พบเห็นครั้งสุดท้าย', esc(place), 'col-12')}
                     ${field('สาเหตุการสูญหาย', esc(App.parseCauses(c.case_missing_reason).join(', ') || '-'), 'col-md-6')}
                     ${field('ความสัมพันธ์ของผู้แจ้ง', esc(App.textOr(c.case_relation_to_missing)), 'col-md-6')}
+                    ${c.found_date ? field(isDead(c) ? 'พบตัวแล้ว (เสียชีวิต)' : 'พบตัวแล้ว', esc([
+                        App.formatThaiDate(c.found_date),
+                        [App.textOr(c.found_place, ''), App.textOr(c.found_district, '') && `อ.${c.found_district}`, App.textOr(c.found_province, '') && `จ.${c.found_province}`].filter(Boolean).join(' '),
+                        !isDead(c) ? App.textOr(c.found_condition, '') : '',
+                        App.textOr(c.found_by, '') && `ผู้พบ: ${c.found_by}`,
+                    ].filter(Boolean).join(' · ')), 'col-12') : ''}
                     ${App.textOr(c.case_notes, '') ? `<div class="col-12"><div class="text-body-secondary small">หมายเหตุเพิ่มเติม</div><div style="white-space: pre-line;">${esc(c.case_notes)}</div></div>` : ''}
                 </div>`;
             bootstrap.Modal.getOrCreateInstance(document.getElementById('caseDetailModal')).show();
@@ -734,12 +819,14 @@
         document.getElementById('exportBtn').addEventListener('click', () => {
             const rows = tableRows();
             if (rows.length === 0) { App.toast('ไม่มีข้อมูลสำหรับส่งออก', 'warning'); return; }
-            const header = ['รหัสเคส', 'วันที่รับแจ้ง', 'ชื่อ-สกุล', 'เพศ', 'อายุ', 'จังหวัดที่หาย', 'สาเหตุ', 'ความเร่งด่วน', 'สถานะ'];
+            const header = ['รหัสเคส', 'วันที่รับแจ้ง', 'ชื่อ-สกุล', 'เพศ', 'อายุ', 'จังหวัดที่หาย', 'สาเหตุ', 'ความเร่งด่วน', 'สถานะ', 'วันที่พบตัว', 'จังหวัดที่พบ', 'สภาพเมื่อพบ', 'ผู้พบ'];
             const cell = v => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
             const lines = [header.map(cell).join(',')].concat(rows.map(c => [
                 c.case_id, App.formatThaiDate(c.case_received_date), App.fullName(c.missingperson_title, c.missingperson_name),
                 App.textOr(c.missingperson_gender, ''), App.textOr(c.missingperson_age, ''), normProvince(c.Last_Seen_province),
                 App.parseCauses(c.case_missing_reason).join(' / '), App.textOr(c.case_priority, ''), App.textOr(c.case_latest_status, ''),
+                c.found_date ? App.formatThaiDate(c.found_date) : '', App.textOr(c.found_province, ''),
+                c.found_date ? outcomeOf(c) : '', App.textOr(c.found_by, ''),
             ].map(cell).join(',')));
             const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
             const a = document.createElement('a');
@@ -783,6 +870,8 @@
             renderRelation(filteredCases);
             renderReasons(filteredCases);
             renderAges(filteredCases);
+            renderOutcomes(filteredCases);
+            renderFoundBy(filteredCases);
             renderProvinces(filteredCases);
             renderMap(filteredCases);
             renderCasesTable();

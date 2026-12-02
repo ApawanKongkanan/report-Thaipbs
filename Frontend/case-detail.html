@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="assets/nifty/css/nifty.min.css">
     <link rel="stylesheet" href="assets/nifty/css/overrides.css">
     <script src="common.js?v=20261202c"></script>
+    <script src="zipcodeData.js?v=20261202"></script>
+    <script src="policeData.js"></script>
     <script>App.guardPage(['admin', 'relative']);</script>
     <style>
         .profile-img { width: 100%; max-width: 12.5rem; height: 15.625rem; object-fit: cover; border-radius: 0.625rem; border: 3px solid var(--bs-border-color); margin-bottom: 0.9375rem; }
@@ -20,6 +22,9 @@
         .status-badge { padding: 0.375rem 0.75rem; border-radius: 1.25rem; font-weight: bold; font-size: 0.8125rem; }
         .profile-img { background: #e9ecef; }
         @media (max-width: 575.98px) { .profile-img { max-width: 10rem; height: 12.5rem; } }
+        .found-box { border: 1px solid var(--bs-success-border-subtle); background: var(--bs-success-bg-subtle); border-radius: 0.5rem; padding: 0.75rem 0.9375rem 0; margin-bottom: 0.9375rem; }
+        .found-box.found-dead { border-color: var(--bs-border-color); background: var(--bs-tertiary-bg); }
+        .section-title { font-size: 1rem; }
 
         /* Timeline Styles */
         .timeline { position: relative; padding-left: 1.875rem; margin-top: 1.25rem; }
@@ -209,7 +214,54 @@
                            <div id="statusActions" class="d-flex flex-wrap gap-2"></div>
                            <div id="statusConfirm" class="mt-3 p-3 border rounded bg-body-tertiary d-none">
                               <div class="fw-bold mb-2" id="statusConfirmText"></div>
-                              <label for="statusDescription" class="form-label small fw-bold text-body-secondary">รายละเอียดการดำเนินการ (ถ้ามี)</label>
+                              <!-- ข้อมูลการพบตัว: แสดงเฉพาะเมื่อเลือก "พบเจอ - ปลอดภัย" / "พบเจอ - เสียชีวิต" -->
+                              <div id="foundForm" class="d-none mb-2">
+                                 <div class="row g-2">
+                                    <div class="col-md-6">
+                                       <label class="form-label small fw-bold req" for="found_date">วันที่พบตัว (พ.ศ.)</label>
+                                       <input type="date" class="form-control form-control-sm" id="found_date" name="found_date">
+                                    </div>
+                                    <div class="col-md-3 col-6">
+                                       <label class="form-label small fw-bold" for="found_time">เวลาที่พบ</label>
+                                       <input type="time" class="form-control form-control-sm" id="found_time">
+                                    </div>
+                                    <div class="col-md-3 col-6">
+                                       <label class="form-label small fw-bold" for="found_zip">รหัสไปรษณีย์</label>
+                                       <input type="text" class="form-control form-control-sm" id="found_zip" inputmode="numeric" maxlength="5" placeholder="เช่น 10330">
+                                    </div>
+                                    <div class="col-12"><div class="form-text mt-0" id="foundZipHint">กรอกรหัสไปรษณีย์เพื่อเติมตำบล อำเภอ จังหวัดอัตโนมัติ</div></div>
+                                    <div class="col-md-4">
+                                       <label class="form-label small fw-bold" for="found_subdistrict">ตำบล/แขวง</label>
+                                       <input type="text" class="form-control form-control-sm" id="found_subdistrict" maxlength="100">
+                                    </div>
+                                    <div class="col-md-4">
+                                       <label class="form-label small fw-bold" for="found_district">อำเภอ/เขต</label>
+                                       <input type="text" class="form-control form-control-sm" id="found_district" maxlength="100">
+                                    </div>
+                                    <div class="col-md-4">
+                                       <label class="form-label small fw-bold req" for="found_province">จังหวัดที่พบ</label>
+                                       <input type="text" class="form-control form-control-sm" id="found_province" list="foundProvinceList" maxlength="100" autocomplete="off" placeholder="พิมพ์ชื่อจังหวัด">
+                                       <datalist id="foundProvinceList"></datalist>
+                                    </div>
+                                    <div class="col-12">
+                                       <label class="form-label small fw-bold" for="found_place">สถานที่พบ / จุดสังเกต</label>
+                                       <input type="text" class="form-control form-control-sm" id="found_place" maxlength="255" placeholder="เช่น ตลาดนัดหน้าวัด, โรงพยาบาลศิริราช, มูลนิธิร่วมกตัญญู">
+                                    </div>
+                                    <div class="col-md-6" id="foundConditionCol">
+                                       <label class="form-label small fw-bold" for="found_condition">สภาพเมื่อพบ</label>
+                                       <select class="form-select form-select-sm" id="found_condition"></select>
+                                    </div>
+                                    <div class="col-md-6">
+                                       <label class="form-label small fw-bold" for="found_by">ผู้พบ / ผู้แจ้งว่าพบ</label>
+                                       <select class="form-select form-select-sm" id="found_by"></select>
+                                    </div>
+                                    <div class="col-12 d-none" id="foundByOtherCol">
+                                       <label class="form-label small fw-bold" for="found_by_other">ระบุผู้พบ</label>
+                                       <input type="text" class="form-control form-control-sm" id="found_by_other" maxlength="100">
+                                    </div>
+                                 </div>
+                              </div>
+                              <label for="statusDescription" class="form-label small fw-bold text-body-secondary" id="statusDescriptionLabel">รายละเอียดการดำเนินการ (ถ้ามี)</label>
                               <textarea id="statusDescription" class="form-control mb-2" rows="2" maxlength="500" placeholder="เช่น ประสานสถานีตำรวจแล้ว / พบตัวที่..."></textarea>
                               <div id="statusError" class="alert alert-danger py-2 small d-none" role="alert"></div>
                               <div class="d-flex gap-2">
@@ -271,16 +323,18 @@
         const caseId = new URLSearchParams(location.search).get('id');
         const S = App.CASE_STATUS;
 
-        // ลำดับสถานะที่ Backend อนุญาต (allowedTransitions ใน missing.route.js)
+        // ลำดับสถานะที่ Backend อนุญาต (ALLOWED_TRANSITIONS ใน Backend/services/caseStatus.js)
+        // "พบเจอ" บันทึกได้จากทุกสถานะที่ยังติดตามอยู่ และต้องกรอกข้อมูลการพบตัว
+        const FOUND_SAFE = { to: S.FOUND_SAFE, endpoint: 'found-safe', label: 'พบเจอ - ปลอดภัย', icon: 'fa-circle-check', cls: 'btn-success' };
+        const FOUND_DEAD = { to: S.FOUND_DEAD, endpoint: 'found-dead', label: 'พบเจอ - เสียชีวิต', icon: 'fa-ribbon', cls: 'btn-dark' };
         const TRANSITIONS = {
-            [S.RECEIVED]:   [{ to: S.REVIEWING, endpoint: 'start-review', label: 'เริ่มตรวจสอบข้อมูล', icon: 'fa-magnifying-glass-chart', cls: 'btn-info' }],
-            [S.REVIEWING]:  [{ to: S.SEARCHING, endpoint: 'start-search', label: 'เริ่มค้นหา / ประกาศโพสต์หา', icon: 'fa-bullhorn', cls: 'btn-warning' }],
-            [S.SEARCHING]:  [{ to: S.FOUND_SAFE, endpoint: 'found-safe', label: 'พบเจอ - ปลอดภัย', icon: 'fa-circle-check', cls: 'btn-success' },
-                             { to: S.FOUND_DEAD, endpoint: 'found-dead', label: 'พบเจอ - เสียชีวิต', icon: 'fa-ribbon', cls: 'btn-dark' }],
+            [S.RECEIVED]:   [{ to: S.REVIEWING, endpoint: 'start-review', label: 'เริ่มตรวจสอบข้อมูล', icon: 'fa-magnifying-glass-chart', cls: 'btn-info' }, FOUND_SAFE, FOUND_DEAD],
+            [S.REVIEWING]:  [{ to: S.SEARCHING, endpoint: 'start-search', label: 'เริ่มค้นหา / ประกาศโพสต์หา', icon: 'fa-bullhorn', cls: 'btn-warning' }, FOUND_SAFE, FOUND_DEAD],
+            [S.SEARCHING]:  [FOUND_SAFE, FOUND_DEAD],
             [S.FOUND_SAFE]: [{ to: S.CLOSED, endpoint: 'close', label: 'ปิดเคส', icon: 'fa-folder-closed', cls: 'btn-secondary' }],
             [S.FOUND_DEAD]: [{ to: S.CLOSED, endpoint: 'close', label: 'ปิดเคส', icon: 'fa-folder-closed', cls: 'btn-secondary' }],
             [S.CLOSED]:     [{ to: S.RESUMED, endpoint: 'resume-search', label: 'กลับมาค้นหาอีกครั้ง', icon: 'fa-rotate-right', cls: 'btn-outline-warning' }],
-            [S.RESUMED]:    [{ to: S.SEARCHING, endpoint: 'start-search', label: 'เริ่มค้นหาอีกครั้ง', icon: 'fa-bullhorn', cls: 'btn-warning' }],
+            [S.RESUMED]:    [{ to: S.SEARCHING, endpoint: 'start-search', label: 'เริ่มค้นหาอีกครั้ง', icon: 'fa-bullhorn', cls: 'btn-warning' }, FOUND_SAFE, FOUND_DEAD],
         };
 
         // สถานะเบาะแส (ตรงกับ CLUE_STATUSES ใน missing.route.js)
@@ -335,6 +389,8 @@
                 ? `${esc(station)}${t(c.policestation_province, '') ? ` (จ.${esc(c.policestation_province)})` : ''}${t(c.policestation_phone, '') ? `<div class="small fw-normal"><i class="fa-solid fa-phone me-1"></i><a href="tel:${esc(App.digitsOnly(c.policestation_phone))}">${esc(c.policestation_phone)}</a></div>` : ''}`
                 : '-';
             const height = t(c.character_height_cm, '');
+            const reporterHtml = renderReporter(c);
+            const foundHtml = renderFound(c);
 
             document.getElementById('profileCard').innerHTML = `
                 <div class="text-center">
@@ -347,6 +403,7 @@
                     </div>
                 </div>
 
+                ${foundHtml}
                 <h6 class="fw-bold border-bottom pb-2"><i class="fa-solid fa-circle-info"></i> ข้อมูลการสูญหาย</h6>
                 <div class="row mt-3">
                     ${info('วันเวลาที่หาย', esc(lastSeenWhen))}
@@ -370,8 +427,60 @@
                 <h6 class="fw-bold border-bottom pb-2 mt-2"><i class="fa-solid fa-building-shield"></i> ข้อมูลคดี</h6>
                 <div class="row mt-3">
                     ${info('สถานีตำรวจรับผิดชอบ', stationHtml)}
-                    ${info('ความสัมพันธ์ของผู้แจ้งกับผู้สูญหาย', esc(t(c.case_relation_to_missing)))}
                     ${t(c.case_notes, '') ? info('บันทึกเพิ่มเติม', `<span class="fw-normal" style="white-space: pre-line;">${esc(c.case_notes)}</span>`) : ''}
+                </div>
+                ${reporterHtml}`;
+        }
+
+        // ข้อมูลผู้แจ้ง (ตรงกับหน้า "ข้อมูลผู้แจ้ง" ตอนเพิ่มเคส) — ช่องทางรับแจ้งเก็บไว้ใน case_notes บรรทัด "ช่องทางรับแจ้ง: ..."
+        function renderReporter(c) {
+            const notes = t(c.case_notes, '');
+            const m = notes.match(/^ช่องทางรับแจ้ง:\s*(.+)$/m);
+            const phone = t(c.reporter_phone, '');
+            const idText = t(c.reporter_identity, '');
+            const idx = idText.indexOf(':');
+            const idType = idx >= 0 ? idText.slice(0, idx).trim() : '';
+            const idHtml = idText ? `${idType ? `<span class="fw-normal">${esc(idType)}:</span> ` : ''}${esc(maskIdentity(idText).slice(idx >= 0 ? idx + 1 : 0).trim() || '-')}` : '-';
+            const phoneHtml = phone
+                ? `<a href="tel:${esc(App.digitsOnly(phone))}">${esc(App.formatPhoneInput ? App.formatPhoneInput(phone) : phone)}</a>` : '-';
+            const account = c.reporter_registered === true || c.reporter_registered === 1
+                ? '<span class="badge bg-success-subtle text-success-emphasis">สมัครบัญชีญาติแล้ว</span>'
+                : '<span class="badge bg-secondary-subtle text-secondary-emphasis">ยังไม่ได้สมัครบัญชี</span>';
+            return `
+                <h6 class="fw-bold border-bottom pb-2 mt-2"><i class="fa-solid fa-user-pen"></i> ข้อมูลผู้แจ้ง</h6>
+                <div class="row mt-3">
+                    ${info('ชื่อ-นามสกุลผู้แจ้ง', esc(App.fullName(c.reporter_title, c.reporter_name) || '-'))}
+                    ${info('เบอร์โทรศัพท์', phoneHtml, 'col-sm-6 col-12')}
+                    ${info('ความสัมพันธ์กับผู้สูญหาย', esc(t(c.case_relation_to_missing)), 'col-sm-6 col-12')}
+                    ${info('เอกสารยืนยันตัวตน', idHtml)}
+                    ${info('ช่องทางที่ติดต่อเข้ามา', esc(m ? m[1] : '-'))}
+                    ${isAdmin ? info('บัญชีในระบบ', account) : ''}
+                </div>`;
+        }
+
+        // ผลการติดตาม: ข้อมูลการพบตัวล่าสุด (Found_Log) — เคสพบแล้วที่บันทึกก่อนมีฟอร์มนี้จะไม่มีข้อมูล
+        function renderFound(c) {
+            const isFound = c.case_latest_status === S.FOUND_SAFE || c.case_latest_status === S.FOUND_DEAD
+                || (c.case_latest_status === S.CLOSED && c.found_date);
+            if (!isFound) return '';
+            const dead = c.found_condition === 'เสียชีวิต' || c.case_latest_status === S.FOUND_DEAD;
+            if (!c.found_date) {
+                return `<div class="found-box ${dead ? 'found-dead' : ''}"><div class="info-label">ผลการติดตาม</div><div class="info-value fw-normal">ไม่มีรายละเอียดการพบตัว (บันทึกสถานะไว้ก่อนมีแบบฟอร์มนี้)</div></div>`;
+            }
+            const time = App.formatTime(c.found_time);
+            const where = [t(c.found_place, ''),
+                t(c.found_subdistrict, '') && `ต.${t(c.found_subdistrict)}`,
+                t(c.found_district, '') && `อ.${t(c.found_district)}`,
+                t(c.found_province, '') && `จ.${t(c.found_province)}`].filter(Boolean).join(' ') || '-';
+            return `
+                <div class="found-box ${dead ? 'found-dead' : ''}">
+                    <h6 class="fw-bold mb-2 section-title"><i class="fa-solid ${dead ? 'fa-ribbon' : 'fa-circle-check text-success'} me-1"></i> ${dead ? 'พบตัวแล้ว (เสียชีวิต)' : 'พบตัวแล้ว'}</h6>
+                    <div class="row">
+                        ${info('วันเวลาที่พบ', esc(`${App.formatThaiDate(c.found_date, { month: 'long' })}${time ? ` เวลา ${time}` : ''}`))}
+                        ${info('สถานที่พบ', esc(where))}
+                        ${!dead ? info('สภาพเมื่อพบ', esc(t(c.found_condition)), 'col-sm-6 col-12') : ''}
+                        ${info('ผู้พบ', esc(t(c.found_by)), dead ? 'col-12' : 'col-sm-6 col-12')}
+                    </div>
                 </div>`;
         }
 
@@ -530,13 +639,80 @@
                 : '<span class="text-body-secondary small">ไม่มีขั้นตอนถัดไปสำหรับสถานะนี้</span>';
             box.querySelectorAll('[data-action]').forEach(btn => btn.addEventListener('click', () => {
                 pendingAction = actions[+btn.dataset.action];
-                document.getElementById('statusConfirmText').innerHTML =
-                    `ยืนยันเปลี่ยนสถานะเป็น ${App.statusBadge(pendingAction.to)} ?`;
+                const isFound = pendingAction.endpoint.startsWith('found');
+                document.getElementById('statusConfirmText').innerHTML = isFound
+                    ? `บันทึกผลการติดตาม: ${App.statusBadge(pendingAction.to)}`
+                    : `ยืนยันเปลี่ยนสถานะเป็น ${App.statusBadge(pendingAction.to)} ?`;
                 document.getElementById('statusDescription').value = '';
+                document.getElementById('statusDescriptionLabel').textContent = isFound
+                    ? 'รายละเอียดเพิ่มเติม (ถ้ามี) เช่น ส่งตัวให้ใคร / สาเหตุการเสียชีวิต'
+                    : 'รายละเอียดการดำเนินการ (ถ้ามี)';
                 document.getElementById('statusError').classList.add('d-none');
+                document.getElementById('foundForm').classList.toggle('d-none', !isFound);
+                if (isFound) resetFoundForm(pendingAction.endpoint === 'found-dead', c);
                 document.getElementById('statusConfirm').classList.remove('d-none');
-                document.getElementById('statusDescription').focus();
+                (isFound ? document.getElementById('found_date_d') : document.getElementById('statusDescription')).focus();
             }));
+        }
+
+        // ---- ฟอร์มข้อมูลการพบตัว ----
+        const FOUND_CONDITIONS = ['ปลอดภัย ไม่บาดเจ็บ', 'บาดเจ็บเล็กน้อย', 'บาดเจ็บ/เจ็บป่วย ส่งโรงพยาบาล', 'ต้องได้รับการดูแลด้านสุขภาพจิต/สมองเสื่อม'];
+        const FOUND_BY = ['ญาติ/ครอบครัว', 'เจ้าหน้าที่ตำรวจ', 'มูลนิธิ/อาสาสมัคร', 'ประชาชนแจ้งเบาะแส', 'โรงพยาบาล/หน่วยงานรัฐ', 'กลับบ้านเอง'];
+        const PROVINCES = typeof allThaiProvincesList !== 'undefined' ? allThaiProvincesList : [];
+        const $f = id => document.getElementById(id);
+        const bangkokToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+        let foundFormReady = false;
+        let caseLastSeenDate = '';
+
+        function initFoundForm() {
+            if (foundFormReady) return;
+            foundFormReady = true;
+            $f('found_condition').innerHTML = FOUND_CONDITIONS.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+            $f('found_by').innerHTML = '<option value="">-- ไม่ระบุ --</option>'
+                + FOUND_BY.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')
+                + '<option value="อื่นๆ">อื่นๆ (โปรดระบุ)</option>';
+            $f('foundProvinceList').innerHTML = PROVINCES.map(p => `<option value="${esc(p)}"></option>`).join('');
+            $f('found_by').addEventListener('change', () => $f('foundByOtherCol').classList.toggle('d-none', $f('found_by').value !== 'อื่นๆ'));
+            $f('found_date').setAttribute('max', bangkokToday());
+            App.attachThaiDate($f('found_date'), { yearsBack: 30 });
+            $f('found_zip').addEventListener('input', () => { $f('found_zip').value = App.digitsOnly($f('found_zip').value).slice(0, 5); });
+            if (typeof ThaiZip !== 'undefined') {
+                ThaiZip.attach({ zip: $f('found_zip'), subdistrict: $f('found_subdistrict'), district: $f('found_district'),
+                    province: $f('found_province'), hint: $f('foundZipHint'), lockWhenFilled: false,
+                    onFieldOk: el => el.classList.remove('is-invalid') });
+            }
+            ['found_province', 'found_date'].forEach(id => $f(id).addEventListener('change', () => $f(id).classList.remove('is-invalid')));
+        }
+
+        function resetFoundForm(dead, c) {
+            initFoundForm();
+            caseLastSeenDate = c && c.Last_Seen_date ? String(c.Last_Seen_date).slice(0, 10) : '';
+            ['found_date', 'found_time', 'found_zip', 'found_subdistrict', 'found_district', 'found_province', 'found_place', 'found_by_other']
+                .forEach(id => { $f(id).value = ''; $f(id).classList.remove('is-invalid'); });
+            $f('found_condition').selectedIndex = 0;
+            $f('found_by').value = '';
+            $f('foundByOtherCol').classList.add('d-none');
+            $f('foundConditionCol').classList.toggle('d-none', dead);
+            $f('foundZipHint').textContent = 'กรอกรหัสไปรษณีย์เพื่อเติมตำบล อำเภอ จังหวัดอัตโนมัติ';
+        }
+
+        // คืน { body } หรือ { error, field }
+        function collectFoundForm(dead) {
+            const val = id => $f(id).value.trim();
+            const date = val('found_date');
+            const today = bangkokToday();
+            if (!date) return { error: 'กรุณาเลือกวันที่พบตัว (วัน เดือน ปี)', field: 'found_date' };
+            if (date > today) return { error: 'วันที่พบตัวต้องไม่เป็นวันในอนาคต', field: 'found_date' };
+            if (caseLastSeenDate && date < caseLastSeenDate) return { error: 'วันที่พบตัวต้องไม่ก่อนวันที่หาย', field: 'found_date' };
+            const province = val('found_province');
+            if (!province) return { error: 'กรุณาระบุจังหวัดที่พบตัว', field: 'found_province' };
+            if (PROVINCES.length && !PROVINCES.includes(province)) return { error: `ไม่พบจังหวัด "${province}" กรุณาเลือกจากรายการ`, field: 'found_province' };
+            const by = val('found_by') === 'อื่นๆ' ? val('found_by_other') : val('found_by');
+            return { body: {
+                found_date: date, found_time: val('found_time'), found_place: val('found_place'),
+                found_subdistrict: val('found_subdistrict'), found_district: val('found_district'), found_province: province,
+                found_condition: dead ? 'เสียชีวิต' : val('found_condition'), found_by: by,
+            } };
         }
 
         document.getElementById('statusCancelBtn').addEventListener('click', () => {
@@ -553,17 +729,28 @@
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> กำลังบันทึก...';
             try {
                 const description = document.getElementById('statusDescription').value.trim();
+                let json = description ? { description } : {}; // ชื่อผู้บันทึก Backend ใช้จาก session
+                if (pendingAction.endpoint.startsWith('found')) {
+                    const r = collectFoundForm(pendingAction.endpoint === 'found-dead');
+                    if (r.error) {
+                        const el = $f(r.field);
+                        el.classList.add('is-invalid');
+                        el.focus();
+                        throw Object.assign(new Error(r.error), { local: true });
+                    }
+                    json = { ...json, ...r.body };
+                }
                 const res = await App.api(`/cases/${encodeURIComponent(caseId)}/${pendingAction.endpoint}`, {
                     method: 'POST',
-                    json: description ? { description } : {}, // ชื่อผู้บันทึก Backend ใช้จาก session
+                    json,
                 });
                 App.toast(res.message || 'อัปเดตสถานะเรียบร้อยแล้ว', 'success');
                 pendingAction = null;
                 document.getElementById('statusConfirm').classList.add('d-none');
                 await loadCase(true);
             } catch (err) {
-                console.error('อัปเดตสถานะไม่สำเร็จ:', err);
-                errBox.textContent = `อัปเดตสถานะไม่สำเร็จ: ${err.message}`;
+                if (!err.local) console.error('อัปเดตสถานะไม่สำเร็จ:', err);
+                errBox.textContent = err.local ? err.message : `อัปเดตสถานะไม่สำเร็จ: ${err.message}`;
                 errBox.classList.remove('d-none');
             } finally {
                 btn.disabled = false;
