@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<title>ใบแจ้งความตัวอย่าง (ทดสอบ OCR)</title>
+<style>
+  @page { size: A4; margin: 0; }
+  body { margin: 0; background: var(--bg, #fff); font-family: "Sarabun", "Thonburi", "Ayuthaya", sans-serif; color: #111; }
+  .sheet { width: 794px; min-height: 1123px; box-sizing: border-box; padding: 64px 72px; background: #fff; position: relative; margin: 0 auto;
+           transform: rotate(var(--rot, 0deg)); box-shadow: var(--shadow, none); }
+  .test-banner { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-size: 13px; color: #b00; letter-spacing: .5px; }
+  .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .wm span { transform: rotate(-28deg); font-size: 64px; font-weight: 700; color: rgba(200,0,0,.07); white-space: nowrap; }
+  .right { text-align: right; }
+  h1 { font-size: 22px; text-align: center; margin: 18px 0 4px; }
+  h2 { font-size: 16px; text-align: center; font-weight: 400; margin: 0 0 22px; }
+  .row { display: flex; justify-content: space-between; font-size: 16px; margin: 6px 0; }
+  .box { border: 1.5px solid #222; padding: 14px 18px; margin: 18px 0; font-size: 16px; line-height: 1.9; }
+  .label { font-weight: 700; }
+  .line { border-bottom: 1px dotted #555; display: inline-block; min-width: 120px; padding: 0 6px; }
+  p { font-size: 16px; line-height: 1.95; text-indent: 3em; margin: 6px 0; }
+  .sign { margin-top: 46px; display: flex; justify-content: flex-end; }
+  .sign div { text-align: center; font-size: 16px; line-height: 1.9; }
+  .foot { position: absolute; bottom: 26px; left: 72px; right: 72px; font-size: 12px; color: #666; border-top: 1px solid #ccc; padding-top: 6px; }
+</style></head>
+<body><div class="sheet">
+  <div class="test-banner">เอกสารตัวอย่างสำหรับทดสอบระบบ OCR — ไม่ใช่เอกสารราชการ ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</div>
+  <div class="wm"><span>ตัวอย่างทดสอบระบบ</span></div>
+  <div class="right" style="font-size:14px;">แบบ ส.๕๖-๓ (ตัวอย่าง)</div>
+  <h1>{{TITLE}}</h1>
+  <h2>{{STATION_FULL}}</h2>
+  <div class="row"><span><span class="label">{{NUMBER_LABEL}}</span> <span class="line">{{NUMBER}}</span></span><span><span class="label">วันที่</span> <span class="line">{{DATE}}</span></span></div>
+  <div class="row"><span><span class="label">เวลา</span> <span class="line">{{TIME}}</span></span><span><span class="label">สถานที่รับแจ้ง</span> <span class="line">{{STATION}}</span></span></div>
+  <div class="box">
+    <div><span class="label">ผู้แจ้ง</span> {{REPORTER}} อายุ {{REPORTER_AGE}} ปี เกี่ยวข้องเป็น {{RELATION}} ของผู้หายตัว</div>
+    <div><span class="label">ผู้หายตัว</span> {{MISSING}} อายุ {{MISSING_AGE}} ปี</div>
+    <div><span class="label">เรื่อง</span> {{SUBJECT}}</div>
+  </div>
+  <p>{{BODY1}}</p>
+  <p>{{BODY2}}</p>
+  <p>เจ้าหน้าที่ได้รับแจ้งไว้เป็นหลักฐาน และจะประสานหน่วยงานที่เกี่ยวข้องเพื่อติดตามต่อไป จึงลงบันทึกประจำวันไว้เป็นหลักฐาน</p>
+  <div class="sign"><div>(ลงชื่อ) .................................... ผู้รับแจ้ง<br>( {{OFFICER}} )<br>{{OFFICER_ROLE}}<br>{{STATION}}</div></div>
+  <div class="foot">สร้างขึ้นเพื่อทดสอบการอ่านเอกสารอัตโนมัติของระบบติดตามคนหาย (Thai PBS Center — โปรเจกต์นักศึกษา) ห้ามนำไปใช้เป็นหลักฐานใด ๆ</div>
+</div></body></html>

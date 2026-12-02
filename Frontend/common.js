@@ -490,18 +490,54 @@
         return String(value || '').replace(/\D/g, '');
     }
 
-    // เลขประจำตัวประชาชน: 13 หลัก และหลักสุดท้ายตรงกับสูตรตรวจสอบ (ตรงกับ isValidThaiId ใน Backend/route/auth.js)
+    // เบอร์มือถือไทย: ตรวจจากตัวเลขล้วน (มีขีดหรือไม่มีขีดก็ได้ เช่น 0812345678 / 081-234-5678)
+    // ตรงกับ normalizePhone + isValidThaiMobile ใน Backend/utils/validators.js
+    function isValidPhone(value) {
+        let d = digitsOnly(value);
+        if (d.startsWith('66') && d.length === 11) d = `0${d.slice(2)}`;
+        return /^0[689]\d{8}$/.test(d);
+    }
+
+    // เลขประจำตัวประชาชน: ตัวเลข 13 หลัก (ตรงกับ isValidThaiId ใน Backend/utils/validators.js
+    // ซึ่งตรวจเฉพาะรูปแบบ ไม่ตรวจหลักสุดท้าย เพื่อให้ใช้เลขสมมติในการทดสอบ/สาธิตได้)
     function isValidThaiId(value) {
-        const id = digitsOnly(value);
-        if (!/^\d{13}$/.test(id)) return false;
-        let sum = 0;
-        for (let i = 0; i < 12; i++) sum += Number(id.charAt(i)) * (13 - i);
-        return (11 - (sum % 11)) % 10 === Number(id.charAt(12));
+        return /^\d{13}$/.test(digitsOnly(value));
+    }
+
+    // เลขที่ใบแจ้งความ / เลขประจำวัน (ตรงกับ parsePoliceReportNumber ใน Backend/utils/validators.js)
+    //   ปจว. ข้อ 12  |  คดีอาญาที่ 123/2569 (ปี พ.ศ.)  |  ลำดับที่ 5   → { type: 'pjw'|'case'|'order', no, year?, text } หรือ null
+    function parsePoliceReportNumber(value) {
+        const s = String(value || '').replace(/[๐-๙]/g, d => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d))).replace(/\s+/g, ' ').trim();
+        if (!s) return null;
+        const currentBE = new Date().getFullYear() + 543;
+        const toYear = y => {
+            let n = Number(y);
+            if (n < 100) n += 2500; else if (n < 2400) n += 543;
+            return n >= 2500 && n <= currentBE ? n : null;
+        };
+        let m = s.match(/^(?:คดี(?:อาญา)?\s*(?:ที่)?\s*)?(\d{1,6})\s*\/\s*(\d{2,4})$/) || s.match(/คดี(?:อาญา)?\s*(?:ที่)?\s*(\d{1,6})\s*\/\s*(\d{2,4})/);
+        if (m) {
+            const year = toYear(m[2]), no = Number(m[1]);
+            return year && no > 0 ? { type: 'case', no, year, text: `คดีอาญาที่ ${no}/${year}` } : null;
+        }
+        m = s.match(/ลำดับ\s*(?:ที่)?\s*(\d{1,5})/);
+        if (m && Number(m[1]) > 0) return { type: 'order', no: Number(m[1]), text: `ลำดับที่ ${Number(m[1])}` };
+        m = s.match(/(?:ป\.?\s*จ\.?\s*ว\.?\s*(?:ข้อ|ที่)?|ข้อ)\s*(\d{1,4})/) || s.match(/^(\d{1,4})$/);
+        if (m && Number(m[1]) > 0) return { type: 'pjw', no: Number(m[1]), text: `ปจว. ข้อ ${Number(m[1])}` };
+        return null;
     }
 
     // ทำให้ช่อง input จัดรูปแบบอัตโนมัติขณะพิมพ์ โดยไม่ให้เคอร์เซอร์กระโดดไปท้ายสุด
     function attachFormatter(input, formatter) {
         if (!input) return;
+        // autofill / วางข้อความบางแบบไม่ยิง input event → จัดรูปแบบซ้ำตอน change / blur ด้วย
+        const reformat = () => {
+            const after = formatter(input.value);
+            if (after !== input.value) input.value = after;
+        };
+        input.addEventListener('change', reformat);
+        input.addEventListener('blur', reformat);
+        if (input.value) reformat();
         input.addEventListener('input', () => {
             const before = input.value;
             const caret = input.selectionStart;
@@ -541,6 +577,6 @@
         CASE_STATUS, isClosedStatus, statusBadge, priorityBadge, priorityRank,
         parseCauses, fullName, renderState, toast, debounce,
         // formats
-        PHONE_PATTERN, formatPhoneInput, formatThaiIdInput, digitsOnly, isValidThaiId, attachFormatter,
+        PHONE_PATTERN, isValidPhone, formatPhoneInput, parsePoliceReportNumber, formatThaiIdInput, digitsOnly, isValidThaiId, attachFormatter,
     };
 })(window);

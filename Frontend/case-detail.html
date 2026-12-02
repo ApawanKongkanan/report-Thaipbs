@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="assets/nifty/css/bootstrap.min.css">
     <link rel="stylesheet" href="assets/nifty/css/nifty.min.css">
     <link rel="stylesheet" href="assets/nifty/css/overrides.css">
-    <script src="common.js"></script>
+    <script src="common.js?v=20261202b"></script>
     <script>App.guardPage(['admin', 'relative']);</script>
     <style>
         .profile-img { width: 100%; max-width: 12.5rem; height: 15.625rem; object-fit: cover; border-radius: 0.625rem; border: 3px solid var(--bs-border-color); margin-bottom: 0.9375rem; }
@@ -603,7 +603,8 @@
             } catch (err) {
                 console.error('GET /api/cases/:id ล้มเหลว:', err);
                 if (silent) { App.toast(`โหลดข้อมูลล่าสุดไม่สำเร็จ: ${err.message}`, 'danger'); return; }
-                const msg = err.status === 404 ? 'ไม่พบเคสนี้ในระบบ' : `โหลดรายละเอียดเคสไม่สำเร็จ: ${err.message}`;
+                const notFound = isAdmin ? 'ไม่พบเคสนี้ในระบบ' : 'ไม่พบเคสนี้ หรือเคสนี้ไม่ใช่เคสที่คุณแจ้งไว้ (ญาติดูได้เฉพาะเคสที่ตัวเองแจ้ง)';
+                const msg = err.status === 404 ? notFound : `โหลดรายละเอียดเคสไม่สำเร็จ: ${err.message}`;
                 App.renderState(stateBox, 'error', msg, err.status === 404 ? {} : { onRetry: () => loadCase() });
             }
         }

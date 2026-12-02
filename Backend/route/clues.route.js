@@ -1,7 +1,7 @@
 // ==========================================
 // เบาะแส
-//   POST  /api/clues               แจ้งเบาะแส (multipart, รูป: clue_image)      (admin, relative)
-//   GET   /api/cases/:id/clues     เบาะแสของเคส                                  (ทุก role ที่ login)
+//   POST  /api/clues               แจ้งเบาะแส (multipart, รูป: clue_image)      (admin ทุกเคส, relative เฉพาะเคสที่ตัวเองแจ้ง)
+//   GET   /api/cases/:id/clues     เบาะแสของเคส                                  (admin ทุกเคส, relative เฉพาะเคสที่ตัวเองแจ้ง)
 //                                  ญาติจะไม่เห็นชื่อ/เบอร์/ช่องทางติดต่อของผู้แจ้งเบาะแส
 //   PATCH /api/clues/:id           ตั้งผลการตรวจสอบ { clue_status }               (admin)
 //   GET   /api/clues               เบาะแสล่าสุด 1000 รายการ                       (admin)
@@ -9,7 +9,7 @@
 //
 // เบาะแสใหม่มีสถานะ "รอตรวจสอบ" แล้วเจ้าหน้าที่เปลี่ยนเป็น "เป็นประโยชน์" หรือ "ข้อมูลเท็จ"
 // ทุกครั้งที่แจ้งเบาะแส ระบบเพิ่มรายการใน StatusLog ด้วย เพื่อให้ขึ้นในไทม์ไลน์หน้าเคส
-// (บันทึกแค่ว่า "ได้รับเบาะแสใหม่" ไม่ใส่รายละเอียด เพราะญาติทุกคนเห็นไทม์ไลน์ได้)
+// (บันทึกแค่ว่า "ได้รับเบาะแสใหม่" ไม่ใส่รายละเอียด เพราะญาติผู้แจ้งเคสเห็นไทม์ไลน์ได้)
 // ==========================================
 const express = require('express');
 const { sql, getPool, withTransaction } = require('../config/db');
@@ -19,6 +19,7 @@ const { imageUpload } = require('../middleware/upload');
 const fileStorage = require('../services/fileStorage');
 const { CLUE_STATUSES, CLUE_STATUS_LIST } = require('../services/clueStatus');
 const v = require('../utils/validators');
+const { assertCaseAccess } = require('../services/caseAccess');
 
 const router = express.Router();
 
@@ -110,12 +111,12 @@ router.post(
     const peopleId = req.user.role === ROLES.RELATIVE ? req.user.id : null;
     const staffId = req.user.role === ROLES.ADMIN ? req.user.id : null;
 
-    // ---- 2) เคสต้องมีอยู่จริง (เช็กก่อนบันทึกรูป จะได้ไม่มีรูปขยะ) ----
+    // ---- 2) เคสต้องมีอยู่จริง และญาติแจ้งได้เฉพาะเคสที่ตัวเองแจ้งไว้ (เช็กก่อนบันทึกรูป จะได้ไม่มีรูปขยะ) ----
     const pool = await getPool();
     const exists = await pool.request()
       .input('case_id', sql.Int, caseId)
-      .query('SELECT 1 AS ok FROM dbo.MissingCase WHERE case_id = @case_id;');
-    if (exists.recordset.length === 0) throw new HttpError(404, 'ไม่พบเคสที่ระบุ');
+      .query('SELECT 1 AS ok, people_id FROM dbo.MissingCase WHERE case_id = @case_id;');
+    assertCaseAccess(req.user, exists.recordset[0], 'ไม่พบเคสที่ระบุ');
 
     // ---- 3) บันทึกรูปลง Backend/uploads/clue/ (ไม่มีรูป → null) ----
     const imageUrl = await fileStorage.uploadFile(req.file, 'clue');
@@ -205,7 +206,7 @@ router.get('/cases/:id/clues', requireAuth, async (req, res) => {
   const result = await pool.request()
     .input('case_id', sql.Int, caseId)
     .query(`
-      SELECT 1 AS ok FROM dbo.MissingCase WHERE case_id = @case_id;
+      SELECT 1 AS ok, people_id FROM dbo.MissingCase WHERE case_id = @case_id;
 
       SELECT ${CLUE_COLUMNS}
       FROM dbo.Clue
@@ -214,7 +215,7 @@ router.get('/cases/:id/clues', requireAuth, async (req, res) => {
     `);
 
   const [caseRows, clueRows] = result.recordsets;
-  if (caseRows.length === 0) throw new HttpError(404, 'ไม่พบเคสนี้');
+  assertCaseAccess(req.user, caseRows[0], 'ไม่พบเคสนี้');
 
   const clues = req.user.role === ROLES.ADMIN ? clueRows : clueRows.map(hidePrivate);
   res.json({ success: true, case_id: caseId, total: clues.length, clues });

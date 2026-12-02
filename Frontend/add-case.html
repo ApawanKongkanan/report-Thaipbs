@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="assets/nifty/css/bootstrap.min.css">
     <link rel="stylesheet" href="assets/nifty/css/nifty.min.css">
     <link rel="stylesheet" href="assets/nifty/css/overrides.css">
-    <script src="common.js"></script>
+    <script src="common.js?v=20261202b"></script>
     <script>App.guardPage(['admin']);</script>
     <style>
 
@@ -379,8 +379,15 @@
                     </div>
 
                     <div class="row g-3 mb-4 mt-1">
-                        <div class="col-md-5 col-6"><label class="form-label fw-bold" for="missing_birthdate">วัน/เดือน/ปีเกิด (ถ้าทราบ)</label><input type="date" class="form-control" id="missing_birthdate" name="missing_birthdate">
-                            <div class="form-text">กรอกวันเกิดแล้วระบบจะคำนวณอายุให้</div></div>
+                        <div class="col-md-5 col-12"><label class="form-label fw-bold" for="bd_day">วัน/เดือน/ปีเกิด (พ.ศ.) (ถ้าทราบ)</label>
+                            <div class="input-group" role="group" aria-label="วันเดือนปีเกิด พุทธศักราช">
+                                <select class="form-select" id="bd_day" aria-label="วันเกิด"><option value="">วัน</option></select>
+                                <select class="form-select" id="bd_month" aria-label="เดือนเกิด" style="flex: 1.6 1 0;"><option value="">เดือน</option></select>
+                                <select class="form-select" id="bd_year" aria-label="ปีเกิด (พ.ศ.)" style="flex: 1.3 1 0;"><option value="">ปี พ.ศ.</option></select>
+                            </div>
+                            <!-- ส่งให้ Backend เป็น ค.ศ. รูปแบบ YYYY-MM-DD เหมือนเดิม (แปลงจาก พ.ศ. − 543) -->
+                            <input type="hidden" id="missing_birthdate" name="missing_birthdate">
+                            <div class="form-text" id="bdHint">เลือกวัน เดือน ปี พ.ศ. แล้วระบบจะคำนวณอายุให้</div></div>
                         <div class="col-md-3 col-6"><label class="form-label fw-bold req" for="missing_age">อายุ (ปี)</label><input type="number" class="form-control" id="missing_age" name="missing_age" min="0" max="120" step="1" inputmode="numeric" placeholder="เช่น 25"></div>
                         <div class="col-md-4 col-12"><label class="form-label fw-bold req" for="missing_nationality">สัญชาติ</label><input type="text" class="form-control" id="missing_nationality" name="missing_nationality" maxlength="50" value="ไทย"></div>
                     </div>
@@ -496,7 +503,19 @@
                             <div class="text-muted text-center p-2">[ระบบจะดึงข้อความอัตโนมัติเมื่ออัปโหลดรูปใบแจ้งความ หรือกรอกข้อมูลเองด้านล่างได้]</div>
                         </div>
                         <div class="row g-3 mt-1" id="policeReportFields">
-                            <div class="col-md-6"><label class="form-label fw-bold req" for="policereport_number">เลขที่ใบแจ้งความ / เลขประจำวัน</label><input type="text" class="form-control" id="policereport_number" name="policereport_number" maxlength="100"></div>
+                            <div class="col-md-6"><label class="form-label fw-bold req" for="pr_no">เลขที่ใบแจ้งความ / เลขประจำวัน</label>
+                                <div class="input-group" role="group" aria-label="เลขที่ใบแจ้งความ">
+                                    <select class="form-select" id="pr_type" aria-label="ประเภทเลขที่" style="flex: 1.4 1 0;">
+                                        <option value="pjw">ปจว. ข้อ</option>
+                                        <option value="case">คดีอาญาที่</option>
+                                        <option value="order">ลำดับที่</option>
+                                    </select>
+                                    <input type="text" inputmode="numeric" class="form-control" id="pr_no" maxlength="6" placeholder="เช่น 12" aria-label="หมายเลข">
+                                    <span class="input-group-text d-none" id="pr_slash">/</span>
+                                    <select class="form-select d-none" id="pr_year" aria-label="ปี พ.ศ. ของคดี" style="flex: 1.1 1 0;"></select>
+                                </div>
+                                <input type="hidden" id="policereport_number" name="policereport_number">
+                                <div class="form-text" id="prHint">ปจว. = รายงานประจำวันรับแจ้งเหตุ (นับข้อใหม่ทุกวัน) • คดีอาญา = เลขคดี/ปี พ.ศ. • ลำดับที่ = ลำดับในสมุดรับแจ้ง</div></div>
                             <div class="col-md-3 col-6"><label class="form-label fw-bold req" for="policereport_date">วันที่แจ้งความ</label><input type="date" class="form-control" id="policereport_date" name="policereport_date">
                                 <div class="form-text text-warning-emphasis" id="ocrDateHint"></div></div>
                             <div class="col-md-3 col-6"><label class="form-label fw-bold" for="policereport_time">เวลาที่แจ้ง (ถ้ามี)</label><input type="time" class="form-control" id="policereport_time" name="policereport_time"></div>
@@ -592,7 +611,7 @@
    <script src="assets/nifty/js/nifty.min.js"></script>
 
     <script src="policeData.js"></script>
-    <script src="zipcodeData.js"></script>
+    <script src="zipcodeData.js?v=20261202"></script>
 
     <script>
         // ======================================================================
@@ -617,6 +636,13 @@
         const esc = App.escapeHtml;
         const pad = n => String(n).padStart(2, '0');
         const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+        // เบอร์ที่ติดต่อเข้ามา: มือถือ 080-000-0000 / โทรศัพท์บ้านกรุงเทพฯ 02-000-0000 / ต่างจังหวัด 053-000-000
+        const formatContactPhone = raw => {
+            const d = App.digitsOnly(raw).substring(0, 10);
+            if (!d.startsWith('02')) return App.formatPhoneInput(d);
+            const t = d.substring(0, 9);
+            return t.length > 5 ? `02-${t.substring(2, 5)}-${t.substring(5)}` : t.length > 2 ? `02-${t.substring(2)}` : t;
+        };
 
         // ---------------------------------------------------------------
         // แสดงผล / ตรวจสอบไฟล์รูป
@@ -797,7 +823,7 @@
                 need('reporter_title', 'กรุณาระบุคำนำหน้าชื่อ / ยศ ของผู้แจ้ง');
                 need('reporter_name', 'กรุณากรอกชื่อ-นามสกุลผู้แจ้ง');
                 if (!val('reporter_phone')) errors.push({ el: $('reporter_phone'), msg: 'กรุณากรอกเบอร์โทรศัพท์ผู้แจ้ง' });
-                else if (!App.PHONE_PATTERN.test(val('reporter_phone'))) errors.push({ el: $('reporter_phone'), msg: 'เบอร์โทรศัพท์ต้องเป็นเบอร์มือถือ 10 หลัก รูปแบบ 080-000-0000' });
+                else if (!App.isValidPhone(val('reporter_phone'))) errors.push({ el: $('reporter_phone'), msg: 'เบอร์โทรศัพท์ต้องเป็นเบอร์มือถือ 10 หลัก รูปแบบ 080-000-0000' });
                 const idMsg = idError('reporter', 'ของผู้แจ้ง');
                 if (idMsg) errors.push({ el: $('reporter_id_number'), msg: idMsg });
                 need('reporter_relationship', 'กรุณาเลือกความสัมพันธ์กับผู้สูญหาย');
@@ -819,6 +845,10 @@
                 if (!/^\d{5}$/.test(val('zipcode'))) errors.push({ el: $('zipcode'), msg: 'กรุณากรอกรหัสไปรษณีย์ 5 หลัก' });
                 need('subdistrict', 'กรุณากรอกตำบล / แขวง');
                 need('district', 'กรุณากรอกอำเภอ / เขต');
+                if (val('subdistrict') && val('district') && val('province')
+                    && !ThaiZip.isConsistent(val('zipcode'), val('subdistrict'), val('district'), val('province'))) {
+                    errors.push({ el: $('subdistrict'), msg: `ตำบล/แขวงไม่ตรงกับรหัสไปรษณีย์ ${val('zipcode')} กรุณาเลือกจากรายการ` });
+                }
                 const prov = val('province');
                 if (!prov) errors.push({ el: $('province'), msg: 'กรุณากรอกจังหวัด' });
                 else if (typeof allThaiProvincesList !== 'undefined' && !allThaiProvincesList.includes(prov)) {
@@ -832,8 +862,10 @@
                 need('missing_gender_birth', 'กรุณาเลือกเพศโดยกำเนิด');
                 need('missing_gender_current', 'กรุณาเลือกเพศสภาพในปัจจุบัน');
                 const bd = val('missing_birthdate');
-                if (bd && bd > todayStr()) errors.push({ el: $('missing_birthdate'), msg: 'วันเกิดต้องไม่เป็นวันในอนาคต' });
-                else if (bd && val('last_seen_date') && bd > val('last_seen_date')) errors.push({ el: $('missing_birthdate'), msg: 'วันเกิดต้องอยู่ก่อนวันที่หาย' });
+                const bdPartial = ['bd_day', 'bd_month', 'bd_year'].filter(id => val(id)).length;
+                if (bdPartial > 0 && bdPartial < 3) errors.push({ el: $(['bd_day', 'bd_month', 'bd_year'].find(id => !val(id))), msg: 'กรุณาเลือกวันเกิดให้ครบทั้งวัน เดือน และปี พ.ศ. (หรือเว้นว่างทั้งหมดถ้าไม่ทราบ)' });
+                else if (bd && bd > todayStr()) errors.push({ el: $('bd_year'), msg: 'วันเกิดต้องไม่เป็นวันในอนาคต' });
+                else if (bd && val('last_seen_date') && bd > val('last_seen_date')) errors.push({ el: $('bd_year'), msg: 'วันเกิดต้องอยู่ก่อนวันที่หาย' });
                 const ageRaw = val('missing_age');
                 const age = Number(ageRaw);
                 if (ageRaw === '') errors.push({ el: $('missing_age'), msg: 'กรุณากรอกอายุ (ปี)' });
@@ -862,7 +894,8 @@
                 const docMsg = checkImageFile($('police_doc_input'), true, 'รูปใบแจ้งความ');
                 if (docMsg) errors.push({ el: $('police_doc_input'), msg: docMsg });
                 if (ocrState === 'scanning') errors.push({ el: $('police_doc_input'), msg: 'กรุณารอให้ระบบอ่านใบแจ้งความ (OCR) เสร็จก่อน' });
-                need('policereport_number', 'กรุณากรอกเลขที่ใบแจ้งความ');
+                if (!val('pr_no')) errors.push({ el: $('pr_no'), msg: 'กรุณากรอกเลขที่ใบแจ้งความ / เลขประจำวัน' });
+                else if (!App.parsePoliceReportNumber(val('policereport_number'))) errors.push({ el: $('pr_no'), msg: 'เลขที่ใบแจ้งความไม่ถูกต้อง (ตัวเลข 1-4 หลักสำหรับ ปจว./ลำดับที่ หรือ 1-6 หลัก + ปี พ.ศ. สำหรับคดีอาญา)' });
                 const pd = val('policereport_date');
                 if (!pd) errors.push({ el: $('policereport_date'), msg: 'กรุณาเลือกวันที่แจ้งความ' });
                 else if (pd > todayStr()) errors.push({ el: $('policereport_date'), msg: 'วันที่แจ้งความต้องไม่เป็นวันในอนาคต' });
@@ -924,57 +957,71 @@
             if (rm < bm || (rm === bm && rd < bdd)) age--;
             return age >= 0 ? age : null;
         }
-        $('missing_birthdate').addEventListener('change', () => {
+        // วันเกิดแบบ พ.ศ. (เอกสารไทย): เลือก วัน / เดือน / ปี พ.ศ. → เก็บใน #missing_birthdate เป็น ค.ศ. (YYYY-MM-DD)
+        const BD_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+            'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+        const BE_OFFSET = 543;
+        (function initThaiBirthdate() {
+            const dayEl = $('bd_day'), monthEl = $('bd_month'), yearEl = $('bd_year');
+            const nowBE = new Date().getFullYear() + BE_OFFSET;
+            BD_MONTHS.forEach((m, i) => monthEl.insertAdjacentHTML('beforeend', `<option value="${i + 1}">${m}</option>`));
+            for (let y = nowBE; y >= nowBE - 120; y--) yearEl.insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
+            const daysIn = (m, yBE) => (m ? new Date((yBE ? yBE - BE_OFFSET : 2000), m, 0).getDate() : 31); // ไม่รู้ปี → ใช้ปีอธิกสุรทิน (29 ก.พ. ได้)
+            function fillDays() {
+                const keep = dayEl.value;
+                const max = daysIn(Number(monthEl.value), Number(yearEl.value));
+                dayEl.innerHTML = '<option value="">วัน</option>' + Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+                if (keep && Number(keep) <= max) dayEl.value = keep;
+            }
+            function sync() {
+                const d = Number(dayEl.value), m = Number(monthEl.value), yBE = Number(yearEl.value);
+                const hidden = $('missing_birthdate');
+                if (d && m && yBE) {
+                    const pad2 = n => String(n).padStart(2, '0');
+                    hidden.value = `${yBE - BE_OFFSET}-${pad2(m)}-${pad2(d)}`;
+                    ['bd_day', 'bd_month', 'bd_year'].forEach(id => clearFieldError($(id)));
+                } else {
+                    hidden.value = '';
+                }
+                updateAgeFromBirthdate();
+            }
+            fillDays();
+            monthEl.addEventListener('change', () => { fillDays(); sync(); });
+            yearEl.addEventListener('change', () => { fillDays(); sync(); });
+            dayEl.addEventListener('change', sync);
+        })();
+
+        // อายุ = จำนวนปีเต็ม ณ วันที่หาย (ถ้ายังไม่กรอกวันที่หาย ใช้วันนี้) — แสดงเป็น พ.ศ. ให้ตรวจทานได้
+        function updateAgeFromBirthdate() {
             const bd = val('missing_birthdate');
-            if (!bd) return;
+            const hint = $('bdHint');
+            if (!bd) { hint.textContent = 'เลือกวัน เดือน ปี พ.ศ. แล้วระบบจะคำนวณอายุให้'; return; }
             const age = ageFromBirthdate(bd);
-            if (age !== null) { $('missing_age').value = age; clearFieldError($('missing_age')); }
-        });
+            if (age === null) { hint.textContent = 'วันเกิดอยู่หลังวันที่หาย กรุณาตรวจสอบ'; return; }
+            $('missing_age').value = age;
+            clearFieldError($('missing_age'));
+            const ref = val('last_seen_date') || todayStr();
+            const [ry, rm, rd] = ref.split('-').map(Number);
+            const refText = `${rd} ${BD_MONTHS[rm - 1]} ${ry + BE_OFFSET}`;
+            hint.textContent = `อายุ ${age} ปี ณ ${val('last_seen_date') ? 'วันที่หาย' : 'วันนี้'} (${refText})`;
+        }
+        $('last_seen_date').addEventListener('change', updateAgeFromBirthdate);
 
         // ---------------------------------------------------------------
-        // รหัสไปรษณีย์ → ตำบล/อำเภอ/จังหวัด (zipcodeData.js) ถ้าไม่พบให้กรอกเอง
+        // รหัสไปรษณีย์ → อำเภอ/จังหวัดอัตโนมัติ + เลือกตำบลจากรายการ (zipcodeData.js: ThaiZip)
+        // ถ้ารหัสไม่อยู่ในฐานข้อมูล ให้กรอกเอง
         // ---------------------------------------------------------------
-        let zipAutoFilled = false;
-        function setAddressReadonly(readonly) {
-            ['subdistrict', 'district', 'province'].forEach(id => {
-                $(id).readOnly = readonly;
-                $(id).classList.toggle('bg-light', readonly);
-            });
-        }
-        function lookupZip(zip) {
-            if (typeof masterZipcodeDB === 'undefined') return null;
-            return masterZipcodeDB[zip] || Object.values(masterZipcodeDB).find(item => item.zipcode === zip || item.zip === zip) || null;
-        }
-        $('zipcode').addEventListener('input', function () {
-            const digits = this.value.replace(/\D/g, '').substring(0, 5);
-            if (digits !== this.value) this.value = digits;
-            const hint = $('zipHint');
-            if (digits.length < 5) {
-                hint.textContent = '';
-                if (zipAutoFilled) { ['subdistrict', 'district', 'province'].forEach(id => { $(id).value = ''; }); zipAutoFilled = false; setAddressReadonly(true); }
-                return;
-            }
-            const found = lookupZip(digits);
-            if (found) {
-                const provName = found.province || found.changwat || '';
-                $('subdistrict').value = found.subdistrict || found.tambon || '';
-                $('district').value = found.district || found.amphoe || '';
-                $('province').value = provName;
-                ['subdistrict', 'district', 'province'].forEach(id => clearFieldError($(id)));
-                zipAutoFilled = true;
-                setAddressReadonly(true);
-                hint.innerHTML = '<span class="text-success"><i class="fa-solid fa-circle-check me-1"></i>ดึงข้อมูลที่อยู่จากรหัสไปรษณีย์แล้ว</span>';
+        ThaiZip.attach({
+            zip: $('zipcode'), subdistrict: $('subdistrict'), district: $('district'), province: $('province'),
+            hint: $('zipHint'), lockWhenFilled: true,
+            onFieldOk: el => clearFieldError(el),
+            onFilled: row => {
                 const policeProvinceSelect = $('police_province_select');
-                if (!policeProvinceSelect.value && [...policeProvinceSelect.options].some(opt => opt.value === provName)) {
-                    policeProvinceSelect.value = provName;
+                if (row.province && !policeProvinceSelect.value && [...policeProvinceSelect.options].some(opt => opt.value === row.province)) {
+                    policeProvinceSelect.value = row.province;
                     policeProvinceSelect.dispatchEvent(new Event('change'));
                 }
-            } else {
-                if (zipAutoFilled) { ['subdistrict', 'district', 'province'].forEach(id => { $(id).value = ''; }); }
-                zipAutoFilled = false;
-                setAddressReadonly(false);
-                hint.innerHTML = '<span class="text-warning-emphasis"><i class="fa-solid fa-circle-info me-1"></i>ไม่พบรหัสไปรษณีย์นี้ในฐานข้อมูลของระบบ กรุณากรอกตำบล อำเภอ และจังหวัดเอง</span>';
-            }
+            },
         });
 
         // ---------------------------------------------------------------
@@ -1053,6 +1100,14 @@
                         else { detailLabel.innerHTML = 'โปรดระบุช่องทางอื่นๆ'; detailInput.placeholder = 'ระบุรายละเอียด...'; }
                         detailLabel.classList.toggle('req', required);
                         if (!required) clearFieldError(detailInput);
+                        // ช่องทาง "เบอร์โทรศัพท์" → ใส่ขีดอัตโนมัติ (ดู attachFormatter ใน init); ช่องทางอื่นพิมพ์อิสระ
+                        detailInput.inputMode = required ? 'text' : 'tel';
+                        detailInput.maxLength = required ? 255 : 12;
+                        if (!required) {
+                            detailInput.placeholder = '080-000-0000';
+                            // จัดรูปแบบค่าที่กรอกไว้แล้ว เฉพาะเมื่อเป็นตัวเลขล้วน (ไม่ทำลายลิงก์/ชื่อที่พิมพ์ไว้ตอนเลือกช่องทางอื่น)
+                            if (/^[\d\s-]+$/.test(detailInput.value)) detailInput.value = formatContactPhone(detailInput.value);
+                        }
                     }
 
                     if (hiddenInputId === 'time_period_val') {
@@ -1139,6 +1194,43 @@
             return (h <= 23 && mi <= 59) ? `${pad(h)}:${pad(mi)}` : '';
         }
 
+        // ---------------------------------------------------------------
+        // เลขที่ใบแจ้งความ: ประเภท + หมายเลข (+ ปี พ.ศ. สำหรับคดีอาญา) → #policereport_number แบบมาตรฐาน
+        // ---------------------------------------------------------------
+        (function initPoliceReportNumber() {
+            const nowBE = new Date().getFullYear() + 543;
+            for (let y = nowBE; y >= nowBE - 10; y--) $('pr_year').insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
+            const typeEl = $('pr_type'), noEl = $('pr_no');
+            function sync() {
+                const type = typeEl.value;
+                const isCase = type === 'case';
+                $('pr_slash').classList.toggle('d-none', !isCase);
+                $('pr_year').classList.toggle('d-none', !isCase);
+                noEl.maxLength = isCase ? 6 : (type === 'order' ? 5 : 4);
+                const digits = thaiDigitsToArabic(noEl.value).replace(/\D/g, '').substring(0, noEl.maxLength);
+                if (digits !== noEl.value) noEl.value = digits;
+                const no = Number(digits);
+                const text = !no ? '' : isCase ? `คดีอาญาที่ ${no}/${$('pr_year').value}` : type === 'order' ? `ลำดับที่ ${no}` : `ปจว. ข้อ ${no}`;
+                $('policereport_number').value = text;
+                if (text) { clearFieldError(noEl); $('prHint').innerHTML = `จะบันทึกเป็น: <strong>${esc(text)}</strong>`; }
+            }
+            [typeEl, $('pr_year')].forEach(el => el.addEventListener('change', sync));
+            noEl.addEventListener('input', sync);
+            window.setPoliceReportNumber = raw => {
+                const p = App.parsePoliceReportNumber(raw);
+                if (!p) return false;
+                typeEl.value = p.type;
+                noEl.value = String(p.no);
+                if (p.type === 'case') {
+                    if (![...$('pr_year').options].some(o => Number(o.value) === p.year)) $('pr_year').insertAdjacentHTML('beforeend', `<option value="${p.year}">${p.year}</option>`);
+                    $('pr_year').value = String(p.year);
+                }
+                sync();
+                return true;
+            };
+            sync();
+        })();
+
         function setOcrBox(html) { $('ocr_live_text').innerHTML = html; }
 
         async function runOcr() {
@@ -1175,7 +1267,10 @@
                     clearFieldError($(id));
                     filled.push(label);
                 };
-                fill('policereport_number', d.policereport_number, 'เลขที่');
+                if (App.textOr(d.policereport_number, '')) {
+                    if (setPoliceReportNumber(d.policereport_number)) filled.push('เลขที่');
+                    else $('prHint').innerHTML = `<span class="text-warning-emphasis">ระบบอ่านเลขที่ได้ว่า "${esc(d.policereport_number)}" แต่ไม่ตรงรูปแบบ กรุณากรอกเอง</span>`;
+                }
                 const isoDate = parseThaiDate(d.policereport_date);
                 if (isoDate) fill('policereport_date', isoDate, 'วันที่');
                 else if (App.textOr(d.policereport_date, '')) $('ocrDateHint').textContent = `ระบบอ่านได้ว่า "${d.policereport_date}" กรุณาเลือกวันที่ให้ถูกต้อง`;
@@ -1416,12 +1511,13 @@
 
         (function init() {
             const today = todayStr();
-            ['last_seen_date', 'missing_birthdate', 'policereport_date'].forEach(id => $(id).setAttribute('max', today));
+            ['last_seen_date', 'policereport_date'].forEach(id => $(id).setAttribute('max', today));
             applyIdFormatter('reporter');
             applyIdFormatter('missing');
             handleIdTypeChange('reporter');
             handleIdTypeChange('missing');
             App.attachFormatter($('reporter_phone'), App.formatPhoneInput);
+            App.attachFormatter($('reporter_contact_detail'), raw => val('reporter_contact_source') === 'เบอร์โทรศัพท์' ? formatContactPhone(raw) : raw);
 
             const provinceSelect = $('police_province_select');
             if (typeof allThaiProvincesList !== 'undefined') {

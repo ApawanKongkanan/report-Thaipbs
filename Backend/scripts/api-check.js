@@ -193,12 +193,30 @@ async function main() {
         const r = await call('GET', '/clues', { token: relToken });
         return { ok: r.status === 403, got: r.status };
       });
-      if (first) {
-        await check('ญาติดูเบาะแสของเคส', 'ไม่มีชื่อ/เบอร์ผู้แจ้ง', async () => {
-          const r = await call('GET', `/cases/${first.case_id}/clues`, { token: relToken });
-          const leaked = r.data.clues.some((c) => 'informant_name' in c || 'informant_phone' in c);
+      // ญาติเห็นเฉพาะเคสที่ตัวเองแจ้ง
+      let ownCases = [];
+      await check('ญาติเรียก GET /api/cases', 'เฉพาะเคสของตัวเอง', async () => {
+        const r = await call('GET', '/cases', { token: relToken });
+        ownCases = Array.isArray(r.data) ? r.data : [];
+        return { ok: r.status === 200, got: `${ownCases.length} เคส` };
+      });
+      const ownIds = new Set(ownCases.map((c) => c.case_id));
+      const own = ownCases[0];
+      if (own) {
+        await check('ญาติดูเบาะแสของเคสตัวเอง', 'ไม่มีชื่อ/เบอร์ผู้แจ้ง', async () => {
+          const r = await call('GET', `/cases/${own.case_id}/clues`, { token: relToken });
+          const leaked = r.status === 200 && r.data.clues.some((c) => 'informant_name' in c || 'informant_phone' in c);
           return { ok: r.status === 200 && !leaked, got: leaked ? 'เห็นข้อมูลผู้แจ้ง' : r.status };
         });
+      }
+      const other = Array.isArray(cases) ? cases.find((c) => !ownIds.has(c.case_id)) : null;
+      if (other) {
+        for (const path of [`/cases/${other.case_id}`, `/cases/${other.case_id}/status-logs`, `/cases/${other.case_id}/clues`]) {
+          await check(`ญาติเปิด ${path} ของคนอื่น`, '404', async () => {
+            const r = await call('GET', path, { token: relToken });
+            return { ok: r.status === 404, got: r.status };
+          });
+        }
       }
     }
   } else {

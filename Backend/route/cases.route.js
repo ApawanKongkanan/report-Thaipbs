@@ -1,12 +1,12 @@
 // ==========================================
 // เคสคนหาย
 //   POST /api/cases                    เพิ่มเคสใหม่                    (admin)
-//   GET  /api/cases                    รายการเคส + ค้นหา/กรอง          (ทุก role ที่ login)
-//   GET  /api/cases/:id                รายละเอียดเคส                   (ทุก role ที่ login)
-//   GET  /api/cases/:id/status-logs    ประวัติสถานะ                    (ทุก role ที่ login)
+//   GET  /api/cases                    รายการเคส + ค้นหา/กรอง          (admin ทุกเคส / relative เฉพาะเคสที่ตัวเองแจ้ง)
+//   GET  /api/cases/:id                รายละเอียดเคส                   (admin ทุกเคส / relative เฉพาะเคสที่ตัวเองแจ้ง)
+//   GET  /api/cases/:id/status-logs    ประวัติสถานะ                    (admin ทุกเคส / relative เฉพาะเคสที่ตัวเองแจ้ง)
 //   POST /api/cases/:id/<action>       เปลี่ยนสถานะ                     (admin)
 //        action = start-review | start-search | found-safe | found-dead | close | resume-search
-//   GET  /api/stats                    ตัวเลขสรุปหน้าแรก               (ทุก role ที่ login)
+//   GET  /api/stats                    ตัวเลขสรุปหน้าแรก               (admin ทั้งระบบ / relative เฉพาะเคสของตัวเอง)
 // ==========================================
 const express = require('express');
 const { sql, getPool, withTransaction } = require('../config/db');
@@ -24,6 +24,7 @@ const {
 } = require('../services/caseStatus');
 const { CLUE_STATUSES } = require('../services/clueStatus');
 const v = require('../utils/validators');
+const { isRelative, assertCaseAccess } = require('../services/caseAccess');
 
 const router = express.Router();
 
@@ -69,10 +70,15 @@ function parseCaseId(raw) {
   return id;
 }
 
-// ซ่อนเลขบัตรเหลือ 4 ตัวท้าย เช่น "บัตรประชาชน: *********1234"
-function maskIdentity(identity) {
-  if (typeof identity !== 'string') return identity;
-  return identity.replace(/[0-9A-Za-z](?=(?:[^0-9A-Za-z]*[0-9A-Za-z]){4})/g, '*');
+// เลขที่ใบแจ้งความ: ว่างได้ / ถ้ากรอกต้องเป็นรูปแบบตำรวจไทย (ดู v.parsePoliceReportNumber) แล้วเก็บแบบมาตรฐาน
+function policeReportNumber(value) {
+  const raw = limited(value, 100, 'เลขที่ใบแจ้งความ');
+  if (!raw) return raw;
+  const parsed = v.parsePoliceReportNumber(raw);
+  if (!parsed) {
+    throw new HttpError(400, 'เลขที่ใบแจ้งความไม่ถูกต้อง ใช้รูปแบบ "ปจว. ข้อ 12", "คดีอาญาที่ 123/2569" หรือ "ลำดับที่ 5"');
+  }
+  return parsed.text;
 }
 
 // อ่านข้อมูลจากฟอร์มเพิ่มเคส (multipart/form-data) แล้วตรวจทุกช่อง
@@ -144,7 +150,7 @@ function parseCaseForm(body) {
       phone: stationPhone(body.police_station_phone),
     },
     report: {
-      number: limited(body.policereport_number, 100, 'เลขที่ใบแจ้งความ'),
+      number: policeReportNumber(body.policereport_number),
       date: checked(v.optionalDate(body.policereport_date), 'วันที่แจ้งความ'),
       time: checked(v.optionalTime(body.policereport_time), 'เวลาแจ้งความ'),
       location: limited(body.policereport_location, 150, 'สถานที่แจ้งความ'),
@@ -393,6 +399,12 @@ router.get('/cases', requireAuth, async (req, res) => {
   const request = pool.request();
   const where = [];
 
+  // ญาติเห็นเฉพาะเคสที่ตัวเองแจ้ง
+  if (isRelative(req.user)) {
+    request.input('people_id', sql.Int, req.user.id);
+    where.push('c.people_id = @people_id');
+  }
+
   if (search) {
     request.input('search', sql.NVarChar(255), `%${search}%`);
     request.input('search_id', sql.Int, v.positiveInt(search.replace(/^#/, '')));
@@ -499,6 +511,8 @@ router.get('/cases/:id', requireAuth, async (req, res) => {
     `);
 
   if (caseResult.recordset.length === 0) throw new HttpError(404, 'ไม่พบเคสนี้ในระบบ');
+  // ญาติเปิดได้เฉพาะเคสที่ตัวเองแจ้ง (เคสของคนอื่นตอบ 404 เหมือนไม่มีเคสนี้)
+  assertCaseAccess(req.user, caseResult.recordset[0], 'ไม่พบเคสนี้ในระบบ');
 
   const [logs, reports] = await Promise.all([
     pool.request()
@@ -520,24 +534,15 @@ router.get('/cases/:id', requireAuth, async (req, res) => {
       `),
   ]);
 
-  const { people_id: reporterId, ...caseData } = caseResult.recordset[0];
-  let policeReports = reports.recordset;
-
-  // ข้อมูลส่วนบุคคลเห็นเต็มเฉพาะเจ้าหน้าที่ และญาติที่เป็นผู้แจ้งเคสนี้เอง
-  const canSeePrivate =
-    req.user.role === ROLES.ADMIN ||
-    (req.user.role === ROLES.RELATIVE && req.user.id === reporterId);
-
-  if (!canSeePrivate) {
-    caseData.missingperson_identity = maskIdentity(caseData.missingperson_identity);
-    policeReports = policeReports.map((r) => ({ ...r, policereport_document: null }));
-  }
+  // ถึงตรงนี้ผู้ขอเป็นเจ้าหน้าที่ หรือญาติที่เป็นผู้แจ้งเคสนี้เอง → เห็นข้อมูลเต็ม (ไม่ส่ง people_id ออกไป)
+  const caseData = { ...caseResult.recordset[0] };
+  delete caseData.people_id;
 
   res.json({
     success: true,
     case: caseData,
     status_logs: logs.recordset,
-    police_reports: policeReports,
+    police_reports: reports.recordset,
   });
 });
 
@@ -551,7 +556,7 @@ router.get('/cases/:id/status-logs', requireAuth, async (req, res) => {
   const result = await pool.request()
     .input('case_id', sql.Int, caseId)
     .query(`
-      SELECT case_latest_status FROM dbo.MissingCase WHERE case_id = @case_id;
+      SELECT case_latest_status, people_id FROM dbo.MissingCase WHERE case_id = @case_id;
 
       SELECT log_id, case_id, log_case_status, log_logged_by, log_description, log_logged_date
       FROM dbo.StatusLog
@@ -560,7 +565,7 @@ router.get('/cases/:id/status-logs', requireAuth, async (req, res) => {
     `);
 
   const [caseRows, logRows] = result.recordsets;
-  if (caseRows.length === 0) throw new HttpError(404, 'ไม่พบเคสนี้');
+  assertCaseAccess(req.user, caseRows[0], 'ไม่พบเคสนี้');
 
   res.json({
     success: true,
@@ -597,8 +602,11 @@ router.post('/cases/:id/:action', requireAuth, requireRole(ROLES.ADMIN), async (
 });
 
 // ------------------------------------------
-// GET /api/stats → { total, active, resolved, pending_clues }
-// pending_clues = จำนวนเบาะแสที่ยังมีสถานะ "รอตรวจสอบ"
+// GET /api/stats → { total, active, resolved, pending_clues, active_pending_clues, active_cases_with_pending_clues }
+// pending_clues                   = เบาะแสสถานะ "รอตรวจสอบ" ทั้งหมด
+// active_pending_clues            = เบาะแส "รอตรวจสอบ" ของเคสที่ยังติดตามค้นหาอยู่ (เป็นส่วนหนึ่งของ active)
+// active_cases_with_pending_clues = จำนวนเคสที่ยังติดตามค้นหา และมีเบาะแสรอตรวจสอบอย่างน้อย 1 รายการ
+// ญาติ: นับเฉพาะเคสที่ตัวเองแจ้ง
 // ------------------------------------------
 router.get('/stats', requireAuth, async (req, res) => {
   const pool = await getPool();
@@ -607,12 +615,23 @@ router.get('/stats', requireAuth, async (req, res) => {
   const closed = bindList(request, 'c', CLOSED_STATUSES);
   request.input('pending_clue', sql.NVarChar(50), CLUE_STATUSES.PENDING);
 
+  let scope = '1 = 1';
+  if (isRelative(req.user)) {
+    request.input('people_id', sql.Int, req.user.id);
+    scope = 'mc.people_id = @people_id';
+  }
+
   const result = await request.query(`
     SELECT
-      (SELECT COUNT(*) FROM dbo.MissingCase) AS total,
-      (SELECT COUNT(*) FROM dbo.MissingCase WHERE case_latest_status IN (${active})) AS active,
-      (SELECT COUNT(*) FROM dbo.MissingCase WHERE case_latest_status IN (${closed})) AS resolved,
-      (SELECT COUNT(*) FROM dbo.Clue WHERE clue_status = @pending_clue) AS pending_clues;
+      (SELECT COUNT(*) FROM dbo.MissingCase mc WHERE ${scope}) AS total,
+      (SELECT COUNT(*) FROM dbo.MissingCase mc WHERE ${scope} AND mc.case_latest_status IN (${active})) AS active,
+      (SELECT COUNT(*) FROM dbo.MissingCase mc WHERE ${scope} AND mc.case_latest_status IN (${closed})) AS resolved,
+      (SELECT COUNT(*) FROM dbo.Clue cl JOIN dbo.MissingCase mc ON mc.case_id = cl.case_id
+        WHERE ${scope} AND cl.clue_status = @pending_clue) AS pending_clues,
+      (SELECT COUNT(*) FROM dbo.Clue cl JOIN dbo.MissingCase mc ON mc.case_id = cl.case_id
+        WHERE ${scope} AND cl.clue_status = @pending_clue AND mc.case_latest_status IN (${active})) AS active_pending_clues,
+      (SELECT COUNT(DISTINCT cl.case_id) FROM dbo.Clue cl JOIN dbo.MissingCase mc ON mc.case_id = cl.case_id
+        WHERE ${scope} AND cl.clue_status = @pending_clue AND mc.case_latest_status IN (${active})) AS active_cases_with_pending_clues;
   `);
 
   const row = result.recordset[0];
@@ -621,6 +640,8 @@ router.get('/stats', requireAuth, async (req, res) => {
     active: row.active,
     resolved: row.resolved,
     pending_clues: row.pending_clues,
+    active_pending_clues: row.active_pending_clues,
+    active_cases_with_pending_clues: row.active_cases_with_pending_clues,
   });
 });
 

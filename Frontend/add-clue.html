@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="assets/nifty/css/bootstrap.min.css">
     <link rel="stylesheet" href="assets/nifty/css/nifty.min.css">
     <link rel="stylesheet" href="assets/nifty/css/overrides.css">
-    <script src="common.js"></script>
+    <script src="common.js?v=20261202b"></script>
     <script>App.guardPage(['admin', 'relative']);</script>
     <style>
 
@@ -203,9 +203,9 @@
 
                      <!-- Step 1: ค้นหาและเลือกเคส -->
                      <div class="form-step active" id="step1">
-                        <h4 class="fw-bold mb-4 text-primary"><i class="fa-solid fa-magnifying-glass me-2"></i>1. ค้นหาเคสบุคคลสูญหายอ้างอิง</h4>
+                        <h4 class="fw-bold mb-4 text-primary" id="step1Title"><i class="fa-solid fa-magnifying-glass me-2"></i>1. ค้นหาเคสบุคคลสูญหายอ้างอิง</h4>
 
-                        <div class="alert alert-info border-0 shadow-sm">
+                        <div class="alert alert-info border-0 shadow-sm" id="caseSearchBox" data-role-only="admin">
                            <label class="form-label fw-bold req" for="search_case_input">🔎 ค้นหาเคส (รหัสเคส / ชื่อ-สกุลคนหาย / เลขบัตร)</label>
                            <div class="input-group mb-3">
                               <input type="search" class="form-control form-control-lg" id="search_case_input" maxlength="100" placeholder="พิมพ์ชื่อ รหัสเคส หรือเลขบัตรเพื่อค้นหา..." aria-label="ค้นหาเคส" onkeypress="if(event.key==='Enter'){event.preventDefault(); searchCase();}">
@@ -346,7 +346,7 @@
    <script src="assets/nifty/js/nifty.min.js"></script>
 
     <script src="policeData.js"></script>
-    <script src="zipcodeData.js"></script>
+    <script src="zipcodeData.js?v=20261202"></script>
     <datalist id="provinceList"></datalist>
 
     <script>
@@ -367,6 +367,28 @@
         const esc = App.escapeHtml;
         const pad = n => String(n).padStart(2, '0');
         const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+        // ญาติแจ้งเบาะแสได้เฉพาะเคสที่ตัวเองแจ้งไว้ → แสดงรายการเคสของตัวเองให้เลือก แทนช่องค้นหา
+        const session = App.getSession();
+        const IS_RELATIVE = !!session && session.role === 'relative';
+
+        async function loadOwnCases() {
+            const resultBox = $('case_result_box');
+            App.renderState(resultBox, 'loading', 'กำลังโหลดเคสที่คุณแจ้งไว้...');
+            try {
+                const cases = await App.api('/cases'); // Backend ส่งเฉพาะเคสที่ญาติคนนี้แจ้ง
+                const list = Array.isArray(cases) ? cases : [];
+                if (list.length === 0) {
+                    App.renderState(resultBox, 'empty', 'ยังไม่มีเคสที่คุณแจ้งไว้ในระบบ จึงยังแจ้งเบาะแสไม่ได้');
+                    return;
+                }
+                renderCaseResults(list);
+                if (list.length === 1 && !selectedCase) selectCase(list[0]);
+            } catch (err) {
+                console.error('โหลดเคสของญาติไม่สำเร็จ:', err);
+                App.renderState(resultBox, 'error', `โหลดเคสไม่สำเร็จ: ${err.message}`, { onRetry: loadOwnCases });
+            }
+        }
 
         // ---------------- 1. ค้นหาและเลือกเคส ----------------
         async function searchCase() {
@@ -420,7 +442,10 @@
                 App.renderState(resultBox, 'empty', 'ไม่พบเคสที่ตรงกับคำค้นหา');
                 return;
             }
-            resultBox.innerHTML = `<div class="small text-body-secondary mb-2">พบ ${matches.length.toLocaleString('th-TH')} เคส</div>` + matches.map(caseCardHtml).join('');
+            const head = IS_RELATIVE
+                ? `เคสที่คุณแจ้งไว้ ${matches.length.toLocaleString('th-TH')} เคส — เลือกเคสที่ต้องการแจ้งเบาะแส`
+                : `พบ ${matches.length.toLocaleString('th-TH')} เคส`;
+            resultBox.innerHTML = `<div class="small text-body-secondary mb-2">${head}</div>` + matches.map(caseCardHtml).join('');
         }
         $('case_result_box').addEventListener('click', e => {
             const btn = e.target.closest('.select-case-btn');
@@ -453,6 +478,7 @@
                 renderCaseResults([c]);
                 selectCase(c);
             } catch (err) {
+                if (IS_RELATIVE && err.status === 404) { loadOwnCases(); return; } // ไม่ใช่เคสของตัวเอง → ให้เลือกจากเคสของตัวเอง
                 App.renderState(resultBox, 'error', err.status === 404 ? `ไม่พบเคสรหัส ${id} ในระบบ` : `โหลดเคสไม่สำเร็จ: ${err.message}`);
             }
         }
@@ -495,30 +521,11 @@
         }
         App.attachFormatter($('informant_phone'), App.formatPhoneInput);
 
-        // ---------------- 3. รหัสไปรษณีย์ (กรอกเองได้ถ้าไม่พบ) ----------------
-        let zipAutoFilled = false;
-        $('zipcode').addEventListener('input', function () {
-            const zip = this.value.replace(/\D/g, '').substring(0, 5);
-            if (zip !== this.value) this.value = zip;
-            const hint = $('zipHint');
-            if (zip.length < 5) {
-                hint.textContent = '';
-                if (zipAutoFilled) { ['subdistrict', 'district', 'province'].forEach(id => { $(id).value = ''; }); zipAutoFilled = false; }
-                return;
-            }
-            const found = typeof masterZipcodeDB !== 'undefined'
-                ? (masterZipcodeDB[zip] || Object.values(masterZipcodeDB).find(item => item.zipcode === zip || item.zip === zip)) : null;
-            if (found) {
-                $('subdistrict').value = found.subdistrict || found.tambon || '';
-                $('district').value = found.district || found.amphoe || '';
-                $('province').value = found.province || found.changwat || '';
-                ['subdistrict', 'district', 'province'].forEach(id => clearFieldError($(id)));
-                zipAutoFilled = true;
-                hint.innerHTML = '<span class="text-success"><i class="fa-solid fa-circle-check me-1"></i>ดึงข้อมูลที่อยู่จากรหัสไปรษณีย์แล้ว</span>';
-            } else {
-                zipAutoFilled = false;
-                hint.innerHTML = '<span class="text-warning-emphasis"><i class="fa-solid fa-circle-info me-1"></i>ไม่พบรหัสไปรษณีย์นี้ในฐานข้อมูล กรุณากรอกตำบล อำเภอ และจังหวัดเอง</span>';
-            }
+        // ---------------- 3. รหัสไปรษณีย์ → อำเภอ/จังหวัดอัตโนมัติ + เลือกตำบลจากรายการ (กรอกเองได้ถ้าไม่พบ) ----------------
+        ThaiZip.attach({
+            zip: $('zipcode'), subdistrict: $('subdistrict'), district: $('district'), province: $('province'),
+            hint: $('zipHint'), lockWhenFilled: false,
+            onFieldOk: el => clearFieldError(el),
         });
 
         // ---------------- 4. รูปภาพ ----------------
@@ -571,11 +578,11 @@
 
         function validateStep(step) {
             const errors = [];
-            if (step === 1 && !selectedCase) errors.push({ el: $('search_case_input'), msg: 'กรุณาค้นหาและเลือกเคสที่ต้องการแจ้งเบาะแส' });
+            if (step === 1 && !selectedCase) errors.push({ el: $('search_case_input') || $('case_result_box'), msg: IS_RELATIVE ? 'กรุณาเลือกเคสที่ต้องการแจ้งเบาะแส' : 'กรุณาค้นหาและเลือกเคสที่ต้องการแจ้งเบาะแส' });
             if (step === 2) {
                 if (!val('clue_contact_source')) errors.push({ el: $('contactGroup'), msg: 'กรุณาเลือกช่องทางที่รับแจ้งเบาะแส', group: true });
                 const phone = val('informant_phone');
-                if (!$('anonymous_toggle').checked && phone && !App.PHONE_PATTERN.test(phone)) errors.push({ el: $('informant_phone'), msg: 'เบอร์โทรศัพท์ต้องอยู่ในรูปแบบ 080-000-0000' });
+                if (!$('anonymous_toggle').checked && phone && !App.isValidPhone(phone)) errors.push({ el: $('informant_phone'), msg: 'เบอร์โทรศัพท์ต้องอยู่ในรูปแบบ 080-000-0000' });
             }
             if (step === 3) {
                 const d = val('clue_date');
@@ -745,7 +752,13 @@
                 $('provinceList').innerHTML = [...allThaiProvincesList].sort((a, b) => a.localeCompare(b, 'th'))
                     .map(p => `<option value="${esc(p)}"></option>`).join('');
             }
-            preselectFromUrl();
+            if (IS_RELATIVE) {
+                $('step1Title').innerHTML = '<i class="fa-solid fa-folder-open me-2"></i>1. เลือกเคสที่คุณแจ้งไว้';
+                const id = new URLSearchParams(location.search).get('case_id');
+                if (id && /^\d+$/.test(id)) preselectFromUrl(); else loadOwnCases();
+            } else {
+                preselectFromUrl();
+            }
         })();
     </script>
 </body>

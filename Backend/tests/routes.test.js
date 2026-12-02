@@ -122,24 +122,32 @@ async function call(method, url, { token, json, form } = {}) {
   const q = log[0];
   check('status filter uses parameters (no Thai literals)', !/รับแจ้งเหตุ/.test(q.q) && q.params.st0 === 'รับแจ้งเหตุ', q);
   check('relative search excludes identity', !/missingperson_identity AS NVARCHAR\(255\)\) LIKE/.test(q.q));
+  check('relative list scoped to own cases', /c\.people_id = @people_id/.test(q.q) && q.params.people_id === 3, q);
   log.length = 0;
   await call('GET', '/cases?search=1234', { token: admin });
   check('admin search includes identity', /missingperson_identity AS NVARCHAR\(255\)\) LIKE/.test(log[0].q));
+  check('admin list not scoped', !/c\.people_id = @people_id/.test(log[0].q));
 
   handler = (q) => {
     if (/WHERE c.case_id = @case_id/.test(q)) return { recordset: [{ case_id: 5, people_id: 99, missingperson_identity: 'บัตรประชาชน: 1-2345-67890-12-3' }] };
     if (/FROM dbo.PoliceReport/.test(q)) return { recordset: [{ policereport_id: 1, policereport_document: 'https://x/doc.jpg' }] };
     return { recordset: [{ log_id: 1 }] };
   };
+  const owner = sign({ sub: 99, name: 'x', role: 'relative' });
   r = await call('GET', '/cases/5', { token: rel });
+  check('other relative cannot open case → 404', r.status === 404, r.data);
+  r = await call('GET', '/cases/5', { token: owner });
   check('detail shape', r.data.success && r.data.case && Array.isArray(r.data.status_logs) && Array.isArray(r.data.police_reports), r.data);
   check('people_id not leaked', !('people_id' in r.data.case));
-  check('identity masked for other relative', /\*/.test(r.data.case.missingperson_identity) && /2-3$/.test(r.data.case.missingperson_identity), r.data.case);
-  check('police doc hidden for other relative', r.data.police_reports[0].policereport_document === null);
+  check('reporter relative sees full identity', r.data.case.missingperson_identity === 'บัตรประชาชน: 1-2345-67890-12-3');
+  check('reporter relative sees police doc', r.data.police_reports[0].policereport_document === 'https://x/doc.jpg');
   r = await call('GET', '/cases/5', { token: admin });
   check('admin sees full identity', r.data.case.missingperson_identity === 'บัตรประชาชน: 1-2345-67890-12-3');
-  r = await call('GET', '/cases/5', { token: sign({ sub: 99, name: 'x', role: 'relative' }) });
-  check('reporter relative sees full identity', !/\*/.test(r.data.case.missingperson_identity));
+  handler = () => ({ recordsets: [[{ case_latest_status: 'รับแจ้งเหตุ', people_id: 99 }], [{ log_id: 1 }]] });
+  check('other relative cannot read status-logs → 404', (await call('GET', '/cases/5/status-logs', { token: rel })).status === 404);
+  r = await call('GET', '/cases/5/status-logs', { token: owner });
+  check('owner reads status-logs', r.status === 200 && r.data.total === 1, r.data);
+  check('admin reads status-logs', (await call('GET', '/cases/5/status-logs', { token: admin })).status === 200);
   check('bad id → 400', (await call('GET', '/cases/abc', { token: admin })).status === 400);
   handler = () => ({ recordset: [] });
   check('missing case → 404', (await call('GET', '/cases/77', { token: admin })).status === 404);
@@ -186,6 +194,16 @@ async function call(method, url, { token, json, form } = {}) {
   };
   r = await call('POST', '/cases', { token: admin, form: fd() });
   check('create → 201 with case_id', r.status === 201 && Number.isInteger(r.data.case_id), r.data);
+  log.length = 0;
+  const fdNum = fd(); fdNum.set('policereport_number', 'ปจว.ข้อ ๑๒');
+  r = await call('POST', '/cases', { token: admin, form: fdNum });
+  const prIns = log.find((x) => /INSERT INTO dbo.PoliceReport/.test(x.q));
+  check('report number normalized to "ปจว. ข้อ 12"', r.status === 201 && prIns && Object.values(prIns.params).includes('ปจว. ข้อ 12'), prIns && prIns.params);
+  const fdBad = fd(); fdBad.set('policereport_number', 'abc-xyz');
+  r = await call('POST', '/cases', { token: admin, form: fdBad });
+  check('invalid report number → 400', r.status === 400 && /เลขที่ใบแจ้งความ/.test(r.data.message), r.data);
+  log.length = 0;
+  r = await call('POST', '/cases', { token: admin, form: fd() });
   const pIns = log.find((x) => /INSERT INTO dbo.People/.test(x.q));
   check('new reporter has no account/password', pIns && !/people_account|people_password_hash/.test(pIns.q));
   check('phone stored as digits', pIns.params.phone === '0812345678');
@@ -224,7 +242,7 @@ async function call(method, url, { token, json, form } = {}) {
     return f;
   };
   const clueHandler = (q) => {
-    if (/SELECT 1 AS ok/.test(q)) return { recordset: [{ ok: 1 }] };
+    if (/SELECT 1 AS ok/.test(q)) return { recordset: [{ ok: 1, people_id: 3 }] };
     if (/INSERT INTO dbo.Clue/.test(q)) return { recordset: [{ clue_id: 1, case_id: 5, clue_status: 'รอตรวจสอบ' }] };
     return { recordset: [] };
   };
@@ -257,6 +275,13 @@ async function call(method, url, { token, json, form } = {}) {
   check('clue without login → 401', (await call('POST', '/clues', { form: clueForm() })).status === 401);
   handler = () => ({ recordset: [] });
   check('clue for missing case → 404', (await call('POST', '/clues', { token: rel, form: clueForm() })).status === 404);
+  log.length = 0;
+  handler = (q) => (/SELECT 1 AS ok/.test(q) ? { recordset: [{ ok: 1, people_id: 99 }] } : { recordset: [] });
+  r = await call('POST', '/clues', { token: rel, form: clueForm() });
+  check('relative cannot add clue to another case → 404, nothing inserted', r.status === 404 && !log.some((x) => /INSERT INTO dbo.Clue/.test(x.q)), r.status);
+  handler = (q) => (/SELECT 1 AS ok/.test(q) ? { recordset: [{ ok: 1, people_id: 99 }] }
+    : /INSERT INTO dbo.Clue/.test(q) ? { recordset: [{ clue_id: 2, case_id: 5, clue_status: 'รอตรวจสอบ' }] } : { recordset: [] });
+  check('admin can add clue to any case', (await call('POST', '/clues', { token: admin, form: clueForm() })).status === 201);
 
   handler = clueHandler;
   log.length = 0;
@@ -266,7 +291,7 @@ async function call(method, url, { token, json, form } = {}) {
   check('clue image saved as /uploads/clue/<uuid>.jpg', r.status === 201 && /^\/uploads\/clue\/[0-9a-f-]{36}\.jpg$/.test(url3), url3);
   const UP = require(path.join(BACKEND, 'services/fileStorage.js')).UPLOAD_ROOT;
   check('clue file exists on disk', fs.existsSync(path.join(UP, 'clue', path.basename(url3))));
-  handler = (q) => { if (/SELECT 1 AS ok/.test(q)) return { recordset: [{ ok: 1 }] }; if (/INSERT INTO dbo.Clue/.test(q)) throw new Error('db down'); return { recordset: [] }; };
+  handler = (q) => { if (/SELECT 1 AS ok/.test(q)) return { recordset: [{ ok: 1, people_id: 3 }] }; if (/INSERT INTO dbo.Clue/.test(q)) throw new Error('db down'); return { recordset: [] }; };
   const before = fs.readdirSync(path.join(UP, 'clue')).length;
   r = await call('POST', '/clues', { token: rel, form: clueWithImg });
   check('db failure → 500 and file cleaned up', r.status === 500 && fs.readdirSync(path.join(UP, 'clue')).length === before, r.status);
@@ -274,12 +299,13 @@ async function call(method, url, { token, json, form } = {}) {
   console.log('clue list / review');
   const sampleClue = { clue_id: 1, case_id: 5, people_id: 3, staff_id: null, informant_name: 'สมศรี', informant_phone: '0811112222',
     clue_contact_source: 'LINE', clue_contact_detail: '@somsri', clue_reviewed_by: 'เจ้าหน้าที่ ก', clue_description: 'เห็นที่ตลาด', clue_status: 'รอตรวจสอบ' };
-  handler = (q) => (/SELECT 1 AS ok FROM dbo.MissingCase/.test(q) ? { recordsets: [[{ ok: 1 }], [sampleClue]] } : { recordset: [] });
+  handler = (q) => (/SELECT 1 AS ok, people_id FROM dbo.MissingCase/.test(q) ? { recordsets: [[{ ok: 1, people_id: 3 }], [sampleClue]] } : { recordset: [] });
   r = await call('GET', '/cases/5/clues', { token: admin });
   check('admin sees clue list with informant', r.status === 200 && r.data.clues.length === 1 && r.data.clues[0].informant_phone === '0811112222', r.data);
   r = await call('GET', '/cases/5/clues', { token: rel });
   const rc = r.data.clues[0];
   check('relative sees clues without informant/contact', r.status === 200 && !('informant_name' in rc) && !('informant_phone' in rc) && !('clue_contact_detail' in rc) && rc.clue_description === 'เห็นที่ตลาด', rc);
+  check('other relative cannot read clues → 404', (await call('GET', '/cases/5/clues', { token: sign({ sub: 4, name: 'y', role: 'relative' }) })).status === 404);
   check('clue list without login → 401', (await call('GET', '/cases/5/clues')).status === 401);
   handler = () => ({ recordsets: [[], []] });
   check('clue list of missing case → 404', (await call('GET', '/cases/77/clues', { token: admin })).status === 404);
@@ -306,10 +332,15 @@ async function call(method, url, { token, json, form } = {}) {
 
   console.log('stats / ocr');
   log.length = 0;
-  handler = () => ({ recordset: [{ total: 3, active: 2, resolved: 1, pending_clues: 4 }] });
+  handler = () => ({ recordset: [{ total: 3, active: 2, resolved: 1, pending_clues: 4, active_pending_clues: 3, active_cases_with_pending_clues: 2 }] });
   r = await call('GET', '/stats', { token: rel });
-  check('stats shape', r.data.total === 3 && r.data.pending_clues === 4);
+  check('stats shape', r.data.total === 3 && r.data.pending_clues === 4 && r.data.active_pending_clues === 3 && r.data.active_cases_with_pending_clues === 2, r.data);
   check('pending_clues counts clue_status = รอตรวจสอบ', log[0].params.pending_clue === 'รอตรวจสอบ');
+  check('relative stats scoped to own cases', /mc\.people_id = @people_id/.test(log[0].q) && log[0].params.people_id === 3, log[0]);
+  check('active pending clues joined to active statuses', /AS active_pending_clues/.test(log[0].q));
+  log.length = 0;
+  await call('GET', '/stats', { token: admin });
+  check('admin stats not scoped', !/@people_id/.test(log[0].q));
   const of = new FormData(); of.set('police_doc_ocr', new Blob(['x'], { type: 'image/jpeg' }), 'a.jpg');
   r = await call('POST', '/ocr', { token: admin, form: of });
   check('ocr without key → 503', r.status === 503, r.data);

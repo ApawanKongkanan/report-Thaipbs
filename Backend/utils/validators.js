@@ -172,6 +172,39 @@ function pickWithOther(value, otherValue) {
   return v;
 }
 
+// ------------------------------------------
+// เลขที่ใบแจ้งความ / เลขประจำวัน — รูปแบบที่ใช้บนเอกสารตำรวจไทย 3 แบบ
+//   ปจว. ข้อ 12            = รายงานประจำวันรับแจ้งเหตุ (ปจว.) ข้อที่ 12 ของวันนั้น (นับใหม่ทุกวัน)
+//   คดีอาญาที่ 123/2569     = เลขคดีอาญา / ปี พ.ศ. ที่รับคดี
+//   ลำดับที่ 5              = ลำดับในสมุดรับแจ้ง
+// รับข้อความที่เขียนต่างกันได้ ("ปจว.ข้อ ๑๒", "คดีที่ 123/69", "123/2569", "12") แล้วจัดเป็นรูปแบบมาตรฐาน
+// อ่านไม่ออก → null
+// ------------------------------------------
+const THAI_DIGITS = '๐๑๒๓๔๕๖๗๘๙';
+function parsePoliceReportNumber(value) {
+  if (typeof value !== 'string') return null;
+  const s = value.replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d))).replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  const currentBE = new Date().getFullYear() + 543;
+  const toYear = (y) => {
+    let n = Number(y);
+    if (n < 100) n += 2500;           // 69 → 2569
+    else if (n < 2400) n += 543;      // ค.ศ. → พ.ศ.
+    return n >= 2500 && n <= currentBE ? n : null;
+  };
+  let m = s.match(/^(?:คดี(?:อาญา)?\s*(?:ที่)?\s*)?(\d{1,6})\s*\/\s*(\d{2,4})$/) || s.match(/คดี(?:อาญา)?\s*(?:ที่)?\s*(\d{1,6})\s*\/\s*(\d{2,4})/);
+  if (m) {
+    const year = toYear(m[2]);
+    const no = Number(m[1]);
+    return year && no > 0 ? { type: 'case', no, year, text: `คดีอาญาที่ ${no}/${year}` } : null;
+  }
+  m = s.match(/ลำดับ\s*(?:ที่)?\s*(\d{1,5})/);
+  if (m && Number(m[1]) > 0) return { type: 'order', no: Number(m[1]), text: `ลำดับที่ ${Number(m[1])}` };
+  m = s.match(/(?:ป\.?\s*จ\.?\s*ว\.?\s*(?:ข้อ|ที่)?|ข้อ)\s*(\d{1,4})/) || s.match(/^(\d{1,4})$/);
+  if (m && Number(m[1]) > 0) return { type: 'pjw', no: Number(m[1]), text: `ปจว. ข้อ ${Number(m[1])}` };
+  return null;
+}
+
 // ส่งออกทุกฟังก์ชัน ไฟล์อื่นเรียกใช้แบบ
 //   const v = require('../utils/validators');
 //   v.normalizePhone(...)
@@ -188,4 +221,5 @@ module.exports = {
   normalizeDigits,
   isValidThaiId,
   pickWithOther,
+  parsePoliceReportNumber,
 };

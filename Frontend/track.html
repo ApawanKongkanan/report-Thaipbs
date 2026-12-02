@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="assets/nifty/css/bootstrap.min.css">
     <link rel="stylesheet" href="assets/nifty/css/nifty.min.css">
     <link rel="stylesheet" href="assets/nifty/css/overrides.css">
-    <script src="common.js"></script>
+    <script src="common.js?v=20261202b"></script>
     <script>App.guardPage(['admin', 'relative']);</script>
     <style>
         .content-body { max-width: 160rem; margin: 0 auto; width: 100%; }
@@ -166,7 +166,7 @@
                   </div>
 
                   <!-- กล่องค้นหา (Filters) → GET /api/cases?search=&status=&priority=&province= -->
-                  <div class="card mb-4">
+                  <div class="card mb-4" id="filterCard" data-role-only="admin">
                      <div class="card-body">
                         <form class="row g-3 align-items-end" id="filterForm" novalidate>
                             <div class="col-lg-4 col-12">
@@ -259,6 +259,16 @@
 
     <script src="policeData.js"></script>
     <script>
+        // ญาติ: เห็นเฉพาะเคสที่ตัวเองแจ้ง (Backend กรองให้) จึงไม่มีช่องค้นหา/ตัวกรอง
+        const session = App.getSession();
+        const IS_RELATIVE = !!session && session.role === 'relative';
+        if (IS_RELATIVE) {
+            document.querySelector('.page-title').innerHTML = '<i class="fa-solid fa-folder-open me-2 text-primary"></i> เคสที่คุณแจ้งไว้';
+            const sub = document.querySelector('.header-subtitle');
+            if (sub) sub.textContent = 'เคสที่คุณแจ้งไว้';
+            document.title = document.title.replace(/ติดตามและค้นหาคนหาย/, 'เคสที่คุณแจ้งไว้');
+        }
+
         const PAGE_SIZE = 10;
         const COLS = 5;
         let allCases = [];
@@ -284,6 +294,7 @@
         }
 
         function currentFilters() {
+            if (IS_RELATIVE) return {};
             return {
                 search: els.search.value.trim(),
                 status: els.status.value,
@@ -303,6 +314,7 @@
 
         function restoreFromUrl() {
             const qs = new URLSearchParams(location.search);
+            if (IS_RELATIVE) { currentPage = Math.max(1, parseInt(qs.get('page'), 10) || 1); return; }
             els.search.value = qs.get('search') || '';
             const setSelect = (el, v) => { if (v && [...el.options].some(o => o.value === v)) el.value = v; };
             setSelect(els.status, qs.get('status'));
@@ -362,7 +374,9 @@
             if (total === 0) {
                 const f = currentFilters();
                 const filtered = Object.values(f).some(Boolean);
-                App.renderState(els.body, 'empty', filtered ? 'ไม่พบเคสที่ตรงกับเงื่อนไขการค้นหา' : 'ยังไม่มีเคสในระบบ', { colspan: COLS });
+                const emptyMsg = IS_RELATIVE ? 'ยังไม่มีเคสที่คุณแจ้งไว้ในระบบ'
+                    : (filtered ? 'ไม่พบเคสที่ตรงกับเงื่อนไขการค้นหา' : 'ยังไม่มีเคสในระบบ');
+                App.renderState(els.body, 'empty', emptyMsg, { colspan: COLS });
                 els.summary.textContent = 'พบ 0 รายการ';
                 renderPagination(0);
                 return;
