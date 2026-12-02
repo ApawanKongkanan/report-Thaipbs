@@ -527,6 +527,98 @@
         return null;
     }
 
+    // ------------------------------------------------------------------
+    // ช่องวันที่แบบ พ.ศ. (เอกสารไทย)
+    // ปฏิทินของเบราว์เซอร์ (<input type="date">) แสดงเป็น ค.ศ. และบังคับเป็น พ.ศ. ไม่ได้
+    // → เปลี่ยนเป็นเลือก วัน / เดือน / ปี พ.ศ. แต่ input เดิม (id/name เดิม) ยังเก็บค่า ค.ศ. YYYY-MM-DD
+    //   โค้ดเดิมที่อ่าน/ตั้ง .value และ Backend จึงทำงานเหมือนเดิม
+    //   ตั้งค่าด้วยโค้ด (input.value = '2026-11-20') → ช่องเลือกเปลี่ยนตามอัตโนมัติ
+    //   เลือกครบ → input ส่ง event 'input' + 'change' ให้ตัวฟังเดิม
+    // ------------------------------------------------------------------
+    const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    function attachThaiDate(input, opts = {}) {
+        if (!input || input.dataset.thaiDate) return;
+        input.dataset.thaiDate = '1';
+        const yearsBack = opts.yearsBack || 10;
+        const nowBE = new Date().getFullYear() + 543;
+        const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        const label = (input.labels && input.labels[0]) ? input.labels[0].textContent.trim() : 'วันที่';
+
+        const group = document.createElement('div');
+        group.className = 'input-group thai-date';
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', `${label} (พ.ศ.)`);
+        const mk = (suffix, aria, flex) => {
+            const sel = document.createElement('select');
+            sel.className = 'form-select';
+            sel.id = `${input.id}_${suffix}`;
+            sel.setAttribute('aria-label', `${label}: ${aria}`);
+            sel.style.flex = flex;
+            group.appendChild(sel);
+            return sel;
+        };
+        const dayEl = mk('d', 'วัน', '1 1 0');
+        const monthEl = mk('m', 'เดือน', '1.25 1 0');
+        const yearEl = mk('y', 'ปี พ.ศ.', '1.45 1 0');
+        monthEl.innerHTML = '<option value="">เดือน</option>' + THAI_MONTHS_SHORT.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+        let years = '<option value="">ปี พ.ศ.</option>';
+        for (let y = nowBE; y >= nowBE - yearsBack; y--) years += `<option value="${y}">${y}</option>`;
+        yearEl.innerHTML = years;
+
+        // label เดิมชี้ไปที่ input ที่ถูกซ่อน → ให้ชี้ช่องวันแทน
+        if (input.labels) [...input.labels].forEach(l => l.setAttribute('for', dayEl.id));
+        input.insertAdjacentElement('beforebegin', group);
+        input.type = 'hidden';
+
+        const pad2 = n => String(n).padStart(2, '0');
+        function fillDays() {
+            const keep = dayEl.value;
+            const m = Number(monthEl.value), yBE = Number(yearEl.value);
+            const max = m ? new Date(yBE ? yBE - 543 : 2000, m, 0).getDate() : 31;
+            dayEl.innerHTML = '<option value="">วัน</option>' + Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+            if (keep && Number(keep) <= max) dayEl.value = keep;
+        }
+        function showIso(iso) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+            if (!m) { dayEl.value = ''; monthEl.value = ''; yearEl.value = ''; fillDays(); return; }
+            const yBE = Number(m[1]) + 543;
+            if (![...yearEl.options].some(o => Number(o.value) === yBE)) {
+                yearEl.insertAdjacentHTML('beforeend', `<option value="${yBE}">${yBE}</option>`);
+            }
+            yearEl.value = String(yBE);
+            monthEl.value = String(Number(m[2]));
+            fillDays();
+            dayEl.value = String(Number(m[3]));
+        }
+        // ตั้งค่าด้วยโค้ด → อัปเดตช่องเลือก
+        Object.defineProperty(input, 'value', {
+            configurable: true,
+            get() { return proto.get.call(this); },
+            set(v) { proto.set.call(this, v); showIso(v); },
+        });
+        function sync() {
+            const d = Number(dayEl.value), m = Number(monthEl.value), yBE = Number(yearEl.value);
+            const iso = d && m && yBE ? `${yBE - 543}-${pad2(m)}-${pad2(d)}` : '';
+            if (iso === proto.get.call(input)) return;
+            proto.set.call(input, iso);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        monthEl.addEventListener('change', () => { fillDays(); sync(); });
+        yearEl.addEventListener('change', () => { fillDays(); sync(); });
+        dayEl.addEventListener('change', sync);
+
+        // ข้อความผิดพลาด / โฟกัส: ใช้กับช่องเลือก (input ที่ซ่อนอยู่โฟกัสไม่ได้)
+        new MutationObserver(() => {
+            const bad = input.classList.contains('is-invalid');
+            [dayEl, monthEl, yearEl].forEach(el => el.classList.toggle('is-invalid', bad && !el.value || bad && el === yearEl));
+        }).observe(input, { attributes: true, attributeFilter: ['class'] });
+        input.focus = () => (dayEl.value ? (monthEl.value ? yearEl : monthEl) : dayEl).focus();
+        input.scrollIntoView = (...args) => group.scrollIntoView(...args);
+        showIso(proto.get.call(input));
+        return { group, day: dayEl, month: monthEl, year: yearEl };
+    }
+
     // ทำให้ช่อง input จัดรูปแบบอัตโนมัติขณะพิมพ์ โดยไม่ให้เคอร์เซอร์กระโดดไปท้ายสุด
     function attachFormatter(input, formatter) {
         if (!input) return;
@@ -577,6 +669,6 @@
         CASE_STATUS, isClosedStatus, statusBadge, priorityBadge, priorityRank,
         parseCauses, fullName, renderState, toast, debounce,
         // formats
-        PHONE_PATTERN, isValidPhone, formatPhoneInput, parsePoliceReportNumber, formatThaiIdInput, digitsOnly, isValidThaiId, attachFormatter,
+        PHONE_PATTERN, isValidPhone, formatPhoneInput, parsePoliceReportNumber, attachThaiDate, formatThaiIdInput, digitsOnly, isValidThaiId, attachFormatter,
     };
 })(window);

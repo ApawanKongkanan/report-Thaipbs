@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="assets/nifty/css/bootstrap.min.css">
     <link rel="stylesheet" href="assets/nifty/css/nifty.min.css">
     <link rel="stylesheet" href="assets/nifty/css/overrides.css">
-    <script src="common.js?v=20261202b"></script>
+    <script src="common.js?v=20261202c"></script>
     <script>App.guardPage(['admin', 'relative']);</script>
     <style>
 
@@ -262,7 +262,7 @@
                         <h4 class="fw-bold mb-4 text-primary"><i class="fa-solid fa-map-location-dot me-2"></i>3. รายละเอียดและสถานที่พบเห็น</h4>
 
                         <div class="row g-3 mb-4">
-                           <div class="col-md-4 col-12"><label class="form-label fw-bold req" for="clue_date">วันที่พบเห็น</label><input type="date" class="form-control" id="clue_date" required></div>
+                           <div class="col-md-4 col-12"><label class="form-label fw-bold req" for="clue_date">วันที่พบเห็น (พ.ศ.)</label><input type="date" class="form-control" id="clue_date" required></div>
                            <div class="col-md-4 col-12"><label class="form-label fw-bold" for="clue_time">เวลาที่พบ (โดยประมาณ)</label><input type="time" class="form-control" id="clue_time"></div>
                            <div class="col-md-4 col-12">
                               <label class="form-label fw-bold req" for="clue_confidence">ความมั่นใจว่าใช่คนหาย</label>
@@ -748,6 +748,7 @@
         // ---------------- เริ่มต้นหน้า ----------------
         (function init() {
             $('clue_date').setAttribute('max', todayStr());
+            App.attachThaiDate($('clue_date'), { yearsBack: 5 }); // เลือก วัน / เดือน / ปี พ.ศ. (ส่งเป็น ค.ศ. เหมือนเดิม)
             if (typeof allThaiProvincesList !== 'undefined') {
                 $('provinceList').innerHTML = [...allThaiProvincesList].sort((a, b) => a.localeCompare(b, 'th'))
                     .map(p => `<option value="${esc(p)}"></option>`).join('');

@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="assets/nifty/css/bootstrap.min.css">
     <link rel="stylesheet" href="assets/nifty/css/nifty.min.css">
     <link rel="stylesheet" href="assets/nifty/css/overrides.css">
-    <script src="common.js?v=20261202b"></script>
+    <script src="common.js?v=20261202c"></script>
     <script>App.guardPage(['admin']);</script>
     <style>
 
@@ -304,8 +304,8 @@
                 <div class="form-step" id="step3">
                     <h4 class="fw-bold mb-4 text-primary"><i class="fa-solid fa-clock-rotate-left me-2"></i>3. วันเวลาและสถานที่พบเห็นครั้งสุดท้าย</h4>
                     <div class="row g-3 mb-4">
-                        <div class="col-md-3 col-12"><label class="form-label fw-bold req" for="last_seen_date">วันที่หาย</label><input type="date" class="form-control" id="last_seen_date" name="last_seen_date"></div>
-                        <div class="col-md-9 col-12">
+                        <div class="col-md-4 col-12"><label class="form-label fw-bold req" for="last_seen_date">วันที่หาย (พ.ศ.)</label><input type="date" class="form-control" id="last_seen_date" name="last_seen_date"></div>
+                        <div class="col-md-8 col-12">
                             <div id="periodGroup">
                                 <label class="form-label fw-bold mb-2 req">ช่วงเวลาที่คาดว่าสูญหาย</label>
                                 <div class="row g-2 mb-1">
@@ -516,9 +516,9 @@
                                 </div>
                                 <input type="hidden" id="policereport_number" name="policereport_number">
                                 <div class="form-text" id="prHint">ปจว. = รายงานประจำวันรับแจ้งเหตุ (นับข้อใหม่ทุกวัน) • คดีอาญา = เลขคดี/ปี พ.ศ. • ลำดับที่ = ลำดับในสมุดรับแจ้ง</div></div>
-                            <div class="col-md-3 col-6"><label class="form-label fw-bold req" for="policereport_date">วันที่แจ้งความ</label><input type="date" class="form-control" id="policereport_date" name="policereport_date">
+                            <div class="col-md-4 col-12"><label class="form-label fw-bold req" for="policereport_date">วันที่แจ้งความ (พ.ศ.)</label><input type="date" class="form-control" id="policereport_date" name="policereport_date">
                                 <div class="form-text text-warning-emphasis" id="ocrDateHint"></div></div>
-                            <div class="col-md-3 col-6"><label class="form-label fw-bold" for="policereport_time">เวลาที่แจ้ง (ถ้ามี)</label><input type="time" class="form-control" id="policereport_time" name="policereport_time"></div>
+                            <div class="col-md-2 col-12"><label class="form-label fw-bold" for="policereport_time">เวลาที่แจ้ง (ถ้ามี)</label><input type="time" class="form-control" id="policereport_time" name="policereport_time"></div>
                             <div class="col-md-6"><label class="form-label fw-bold req" for="policereport_location">สถานที่แจ้ง (สน./สภ.)</label><input type="text" class="form-control" id="policereport_location" name="policereport_location" maxlength="150"></div>
                             <div class="col-md-6"><label class="form-label fw-bold" for="policereport_name">ชื่อตำรวจผู้รับแจ้ง (ถ้ามี)</label><input type="text" class="form-control" id="policereport_name" name="policereport_name" maxlength="150"></div>
                             <div class="col-12"><label class="form-label fw-bold req" for="policereport_purpose">รายละเอียด / วัตถุประสงค์การแจ้งความ</label><textarea class="form-control" id="policereport_purpose" name="policereport_purpose" rows="3" maxlength="2000"></textarea></div>
@@ -1512,6 +1512,8 @@
         (function init() {
             const today = todayStr();
             ['last_seen_date', 'policereport_date'].forEach(id => $(id).setAttribute('max', today));
+            // วันที่ในเอกสารไทยใช้ พ.ศ. → เลือก วัน / เดือน / ปี พ.ศ. (ค่าที่ส่งยังเป็น ค.ศ. เหมือนเดิม)
+            ['last_seen_date', 'policereport_date'].forEach(id => App.attachThaiDate($(id), { yearsBack: 50 }));
             applyIdFormatter('reporter');
             applyIdFormatter('missing');
             handleIdTypeChange('reporter');
